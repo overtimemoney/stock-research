@@ -1429,6 +1429,15 @@ select { min-height: 48px; }
 .fr-overlay { position: fixed; inset: 0; z-index: 210; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); max-height: 100dvh; }
 .fr-overlay[hidden] { display: none; }
 .fr-scroll { height: 100%; overflow-y: auto; overscroll-behavior: none; display: flex; flex-direction: column; padding: calc(24px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+/* Grid stage only (:has on the rendered .fr-grid): the outer
+ * scroller stops and the GRID becomes the only scrollable region,
+ * so the footer under it — count line, Continue, skip link — is
+ * pinned fully on screen instead of living at the bottom of a
+ * 1,200px scroll (where the --app-h overshoot used to eat its last
+ * line). The building stage and the trial gate render no .fr-grid
+ * and keep the plain .fr-scroll behavior above. */
+.fr-scroll:has(.fr-grid) { overflow: hidden; }
+.fr-inner:has(.fr-grid) .fr-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: 4px; }
 .fr-inner { flex: 1 1 auto; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
 .fr-kicker { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 6px; }
 .fr-h { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 0 0 6px; }
