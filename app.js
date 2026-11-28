@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128194706';
+var APP_BUILD = 'stock-research-20261128200446';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -16276,17 +16276,51 @@ if (typeof document !== 'undefined' && document.getElementById) {
     teardown();
   }
 
-  function place(step, el) {
-    var r = el.getBoundingClientRect();
-    var pad = 5;
-    var top = Math.max(0, r.top - pad), left = Math.max(0, r.left - pad);
-    var right = Math.min(window.innerWidth, r.right + pad), bottom = Math.min(window.innerHeight, r.bottom + pad);
+  /* Write the four dims + the ring for a spotlight rect (viewport
+   * coordinates, already padded and clamped to the viewport). */
+  function layoutSpot(rect) {
     var W = window.innerWidth, H = window.innerHeight;
-    dims[0].style.cssText = 'top:0;left:0;width:' + W + 'px;height:' + top + 'px';
-    dims[1].style.cssText = 'top:' + bottom + 'px;left:0;width:' + W + 'px;height:' + Math.max(0, H - bottom) + 'px';
-    dims[2].style.cssText = 'top:' + top + 'px;left:0;width:' + left + 'px;height:' + Math.max(0, bottom - top) + 'px';
-    dims[3].style.cssText = 'top:' + top + 'px;left:' + right + 'px;width:' + Math.max(0, W - right) + 'px;height:' + Math.max(0, bottom - top) + 'px';
-    ringEl.style.cssText = 'top:' + top + 'px;left:' + left + 'px;width:' + (right - left) + 'px;height:' + (bottom - top) + 'px';
+    dims[0].style.cssText = 'top:0;left:0;width:' + W + 'px;height:' + rect.top + 'px';
+    dims[1].style.cssText = 'top:' + rect.bottom + 'px;left:0;width:' + W + 'px;height:' + Math.max(0, H - rect.bottom) + 'px';
+    dims[2].style.cssText = 'top:' + rect.top + 'px;left:0;width:' + rect.left + 'px;height:' + Math.max(0, rect.bottom - rect.top) + 'px';
+    dims[3].style.cssText = 'top:' + rect.top + 'px;left:' + rect.right + 'px;width:' + Math.max(0, W - rect.right) + 'px;height:' + Math.max(0, rect.bottom - rect.top) + 'px';
+    ringEl.style.cssText = 'top:' + rect.top + 'px;left:' + rect.left + 'px;width:' + (rect.right - rect.left) + 'px;height:' + (rect.bottom - rect.top) + 'px';
+  }
+
+  function place(step, el) {
+    var pad = 5;
+    var W = window.innerWidth, H = window.innerHeight;
+    var r = el.getBoundingClientRect();
+    var rect = {
+      top: Math.max(0, r.top - pad),
+      left: Math.max(0, r.left - pad),
+      right: Math.min(W, r.right + pad),
+      bottom: Math.min(H, r.bottom + pad)
+    };
+    layoutSpot(rect);
+    /* Verify-and-correct (the nav-step ring bug, Justin 2026-11-28):
+     * on iOS standalone the rect a fixed element is MEASURED in and
+     * the space it is PAINTED in can disagree (short-webview state,
+     * body re-pinning under the scroll lock) — the ring landed
+     * below the tab bar, highlighting empty space. So read the
+     * ring's own painted rect back in the same frame and shift the
+     * spotlight by the disagreement; both rects are read in the
+     * painted space, so one pass aligns the ring onto the target
+     * whatever offset the engine applied. */
+    try {
+      var p = ringEl.getBoundingClientRect();
+      var dTop = rect.top - p.top, dLeft = rect.left - p.left;
+      var dRight = rect.right - p.right, dBottom = rect.bottom - p.bottom;
+      if (Math.abs(dTop) > 1 || Math.abs(dLeft) > 1 || Math.abs(dRight) > 1 || Math.abs(dBottom) > 1) {
+        rect = {
+          top: Math.max(0, rect.top + dTop),
+          left: Math.max(0, rect.left + dLeft),
+          right: Math.min(W, rect.right + dRight),
+          bottom: Math.min(H, rect.bottom + dBottom)
+        };
+        layoutSpot(rect);
+      }
+    } catch (e) {}
     try {
       var br = window.getComputedStyle(el).borderRadius;
       if (br) ringEl.style.borderRadius = br;
@@ -16351,15 +16385,43 @@ if (typeof document !== 'undefined' && document.getElementById) {
       showStep(i);
       return;
     }
-    try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {
-      try { el.scrollIntoView(); } catch (e2) {}
+    /* Fixed-position targets (the bottom nav) are already fully on
+     * screen: scrolling for them is meaningless, and WebKit chases
+     * a fixed element's static position at the end of the document,
+     * disturbing the scroll state right before the measurement.
+     * Only in-flow targets get scrolled into view. */
+    var fixedTarget = false;
+    try { fixedTarget = window.getComputedStyle(el).position === 'fixed'; } catch (e) {}
+    if (!fixedTarget) {
+      try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {
+        try { el.scrollIntoView(); } catch (e2) {}
+      }
     }
     await wait(120);
     if (my !== navToken || !active) return;
     el = step.anchor() || el;
+    /* Measure in the state the user actually sees for the whole
+     * hold: engage the scroll lock FIRST (pinning the body can
+     * re-anchor fixed elements on iOS, which is how the nav ring
+     * used to land below the bar), then place the spotlight. The
+     * two re-places catch the pin / target transitions settling
+     * late; all are guarded by the step token, so they never fire
+     * after the user has moved on. */
+    holdTourScroll();
     place(step, el);
     paintCard(step, false);
-    holdTourScroll();
+    try {
+      requestAnimationFrame(function () {
+        if (my !== navToken || !active) return;
+        var el2 = step.anchor();
+        if (el2) place(step, el2);
+      });
+    } catch (e) {}
+    setTimeout(function () {
+      if (my !== navToken || !active) return;
+      var el3 = step.anchor();
+      if (el3) place(step, el3);
+    }, 320);
   }
 
   function next() {
