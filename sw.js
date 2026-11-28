@@ -2,7 +2,7 @@
  * like a native app. Live data requests (cross-origin) always go to
  * the network; only same-origin shell files are cached.
  * Bump CACHE when shipping changes so clients fetch the new version. */
-var CACHE = 'stock-research-20261128204302';
+var CACHE = 'stock-research-20261128214909';
 var FILES = [
   './',
   './index.html',
@@ -29,6 +29,34 @@ self.addEventListener('activate', function (e) {
       return Promise.all(keys.filter(function (k) { return k !== CACHE; })
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
+  );
+});
+
+/* Alerts (2026-11-28): the Worker sends at most a handful of
+ * pushes a day (target-price crosses, new flags). Show what
+ * arrived; a tap focuses the app or opens it. */
+self.addEventListener('push', function (e) {
+  var data = { title: 'Mispriced', body: '' };
+  try { if (e.data) { var j = e.data.json(); for (var k in j) data[k] = j[k]; } } catch (err) {}
+  e.waitUntil(self.registration.showNotification(data.title || 'Mispriced', {
+    body: data.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: data.tag || undefined,
+    data: { url: data.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ('focus' in list[i]) return list[i].focus();
+      }
+      if (clients.openWindow) return clients.openWindow(url);
+    })
   );
 });
 

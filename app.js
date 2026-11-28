@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128204302';
+var APP_BUILD = 'stock-research-20261128214909';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3659,6 +3659,9 @@ var INFO_TEXT = {
   range52: 'The lowest and highest prices of the last 52 weeks (one year) \u2014 the range the stock has actually traded in recently.',
   belowhigh: 'How far below its one-year high the price sits, as a %. A big gap can be a bargain \u2014 or a warning that something is wrong. It is a starting clue, never proof.',
   divyield: 'Dividend yield = the yearly dividend per share as a % of the price. 2% on a $100 stock means about $2 a year in cash payments while you hold it. 0% means no dividend.',
+  divgrowth: 'Dividend growth (1Y) = how much the yearly dividend per share grew over the last year, as StockAnalysis totals it from the payment history. A payer that keeps raising its dividend is sharing growing profits; a cut is usually a distress signal.',
+  divyears: 'Years of growth = how many years in a row the company has raised its dividend at least once. Long streaks (10+ years) mark companies that prioritise the payout through good years and bad.',
+  scorehist: 'The daily scan re-scores this stock with the standard weights and keeps the history. This line compares today\u2019s standard-weight score with the reading from about a month ago, so you can see whether the stock is getting cheaper/safer or richer/riskier over time \u2014 not just where it stands today.',
   payout: 'Payout ratio = the % of earnings paid out as dividends. Under about 60% leaves a comfortable cushion \u2014 the dividend is covered even in a bad year. 60\u201385% uses most of earnings, and above 100% means paying out more than the company earns, which rarely lasts.',
   cashinv: 'Cash & investments = the cash in the bank plus short- and long-term investments the company could sell -- everything it could turn into money to pay its debts.',
   totdebt: 'Total debt = all the money the company owes lenders, short-term and long-term, as StockAnalysis totals it from the balance sheet.',
@@ -4131,6 +4134,67 @@ async function loadDeepSwot(d) {
   z.innerHTML = '<p class="fineprint">The Deep Dive is not available for this one right now — try again later.</p>';
 }
 
+/* Score history (2026-11-28): the Worker scan records the
+ * standard-weight Value / Safety scores daily; this fills the
+ * "was" lines under the score bars with the reading closest to a
+ * month old (never younger than ~3 weeks). No qualifying reading
+ * -> the lines stay hidden. No placeholder, no invented history. */
+async function loadScoreHistory(d) {
+  if (!$('sc-hist-v') && !$('sc-hist-s')) return;
+  var data = null;
+  try {
+    var resp = await fetch('https://stock-research-relay.supplessayings-6e6.workers.dev/score-history?ticker=' + encodeURIComponent(d.ticker));
+    if (resp && resp.ok) data = await resp.json();
+  } catch (e) {}
+  if (!data || !Array.isArray(data.series) || !data.series.length) return;
+  if (!lastStock || lastStock.ticker !== d.ticker) return;
+  var now = Date.now();
+  var best = null, bestDist = Infinity;
+  data.series.forEach(function (e) {
+    if (!e || !e.d) return;
+    var age = (now - new Date(e.d + 'T12:00:00').getTime()) / 86400000;
+    if (!(age >= 21)) return;
+    var dist = Math.abs(age - 30);
+    if (dist < bestDist) { bestDist = dist; best = { e: e, age: age }; }
+  });
+  if (!best) return;
+  var ageTxt = best.age < 45 ? 'about a month ago' : 'about ' + Math.round(best.age / 30) + ' months ago';
+  var dateTxt = new Date(best.e.d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  function fill(el, was) {
+    if (!el || !isNum(was)) return;
+    el.innerHTML = 'Was <strong>' + was + '</strong> ' + ageTxt + ' \u00b7 ' + esc(dateTxt) + infoDot('scorehist') + infoText('scorehist');
+    el.hidden = false;
+  }
+  fill($('sc-hist-v'), best.e.v);
+  fill($('sc-hist-s'), best.e.s);
+}
+
+/* Dividend growth (2026-11-28): StockAnalysis's dividend page
+ * totals the payment history into a 1-year growth rate and a
+ * consecutive-growth-years count. Fetched lazily, only for payers,
+ * and only the figures the page actually carries are shown. */
+async function loadDivGrowth(d) {
+  if (!$('sc-div-extra')) return;
+  var html = null;
+  try {
+    html = await relayFetch('https://stockanalysis.com/stocks/' + encodeURIComponent(d.ticker) + '/dividend/', {
+      timeout: 15000,
+      validate: function (t) { return t.indexOf('infoTable') !== -1; }
+    });
+  } catch (e) {}
+  if (!html) return;
+  var m = html.match(/infoTable:\{([\s\S]*?)\}/);
+  if (!m) return;
+  var g = m[1].match(/growth:"([\d.]+)%"/);
+  var y = m[1].match(/years:"(\d+)"/);
+  var el = $('sc-div-extra');
+  if (!el || !lastStock || lastStock.ticker !== d.ticker) return;
+  var out = '';
+  if (g) out += kvItem('Dividend growth (1Y)', g[1] + '%', 'divgrowth');
+  if (y) out += kvItem('Years of growth', y[1], 'divyears');
+  if (out) el.innerHTML = out;
+}
+
 /* Analyst target used across the card: Nasdaq's 1-yr target when it
  * landed, else the Finviz snapshot target (same value the key stat
  * shows when Nasdaq answered). */
@@ -4151,6 +4215,7 @@ function dividendHtml(d) {
   if (isNum(d.payout)) html += kvItem('Payout ratio', fmtNum(d.payout, 1) + '%', 'payout');
   if (d.exDivDate) html += kvItem('Ex-dividend date', d.exDivDate);
   if (isNum(cash)) html += kvItem('Cash per share / yr', fmtMoney(cash));
+  html += '<span id="sc-div-extra" style="display:contents"></span>';
   html += '</div>';
   if (isNum(d.payout)) {
     html += '<p class="fineprint">' + (d.payout < 60 ? 'Payout uses under 60% of earnings' : d.payout <= 85 ? 'Payout uses most of earnings' : 'Payout is above 85% of earnings \u2014 thin cushion') + '</p>';
@@ -4420,6 +4485,7 @@ function renderScorecard(d) {
       '<div class="v-word">' + esc(sc.verdict) + '</div></div>' +
       '<button type="button" class="v-score pts-btn" data-mathbtn data-mathtarget="math-vscore" aria-expanded="false">' + sc.score + '<small> / 100</small></button></div>';
     html += '<div class="score-bar"><div style="width:' + sc.score + '%;' + scoreBarBg(sc.score) + '"></div></div>';
+    html += '<p class="fineprint sc-hist" id="sc-hist-v" hidden></p>';
     if (weightsAreCustom()) {
       var scStd = scoreStock(d, STD_W);
       if (scStd.score != null && scStd.rawScore !== sc.rawScore) html += '<p class="fineprint">Your scoring weights \u00b7 with the standard weights this scores ' + scStd.rawScore + '.</p>';
@@ -4450,6 +4516,7 @@ function renderScorecard(d) {
       '<div class="v-word">' + esc(rk.verdict) + '</div></div>' +
       '<button type="button" class="v-score pts-btn" data-mathbtn data-mathtarget="math-rscore" aria-expanded="false">' + sf + '<small> / 100</small></button></div>';
     html += '<div class="score-bar risk-bar"><div style="width:' + sf + '%;' + scoreBarBg(sf) + '"></div></div>';
+    html += '<p class="fineprint sc-hist" id="sc-hist-s" hidden></p>';
     if (weightsAreCustom()) {
       var rkStd = riskScore(d, STD_W);
       if (rkStd.score != null && rkStd.score !== rk.score) html += '<p class="fineprint">Your scoring weights \u00b7 with the standard weights the safety score is ' + (100 - rkStd.score) + '.</p>';
@@ -4608,6 +4675,8 @@ function renderScorecard(d) {
   loadSimilarStocks(d);
 
   loadDeepSwot(d);
+  loadScoreHistory(d);
+  loadDivGrowth(d);
   var moreUnlockBtn = document.querySelector('#score-result .more-lock .pro-unlock');
   if (moreUnlockBtn) moreUnlockBtn.addEventListener('click', function () { openProSheet(); });
   document.querySelectorAll('[data-stoggle]').forEach(function (b) {
@@ -8083,7 +8152,7 @@ function runCompound() {
 /* ============================== watchlist ============================== */
 var WL_KEY = 'sr_watchlist_v1';
 function getWatchlist() { return lsGet(WL_KEY, []); }
-function setWatchlist(w) { lsSet(WL_KEY, w); }
+function setWatchlist(w) { lsSet(WL_KEY, w); if (window.srAlerts) window.srAlerts.syncRules(); }
 function addToWatchlist(ticker, target) {
   var T = String(ticker || '').trim().toUpperCase();
   if (!T) return;
@@ -15976,12 +16045,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
         foot('Continue');
     } else if (state.screen === 3) {
       var cd = fmtDate(chargeTs());
+      var gd = fmtDate(chargeTs() + 30 * DAY);
       h = head('How it works', true) +
         '<h2 class="fr-h">Understand how your 7 days free works</h2>' +
         '<div class="tg-tl">' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><div class="tg-tl-t">Today \u2014 your trial starts</div><div class="tg-tl-d">Full access unlocks: every score, scan, projection and Pro analysis.</div></div></div>' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div><div><div class="tg-tl-t">Day 5 \u2014 a reminder lands</div><div class="tg-tl-d">We\u2019ll email you before your trial ends.</div></div></div>' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><div><div class="tg-tl-t">' + esc(cd) + ' \u2014 first charge</div><div class="tg-tl-d">You\u2019ll be charged on ' + esc(cd) + ' unless you cancel anytime before.</div></div></div>' +
+        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg></div><div><div class="tg-tl-t">' + esc(gd) + ' \u2014 guarantee window ends</div><div class="tg-tl-d">Any time in the first 30 days after your first charge, a full refund is yours \u2014 no questions asked.</div></div></div>' +
         '</div>' +
         foot('Continue');
     } else if (state.screen === 4) {
@@ -16007,7 +16078,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
         '<p class="tg-due">\u2713 No payment due now</p>' +
         '<button type="button" class="btn-gold fr-continue" data-tg="start">Start for $0.00</button>' +
         '<button type="button" class="fr-skip" data-tg="close">Not now</button>' +
-        '<p class="tg-fine">7 days free, then ' + money(selPrice) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>';
+        '<p class="tg-fine">7 days free, then ' + money(selPrice) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>' +
+        '<p class="tg-guar">Covered by a 30-day money-back guarantee \u2014 full refund, no questions, any time in the first 30 days after your first charge.</p>';
     } else {
       var st = readTrial() || {};
       var pn = PLANS[st.plan] ? PLANS[st.plan].name : 'Pro';
@@ -16186,6 +16258,141 @@ if (typeof document !== 'undefined' && document.getElementById) {
     isLaunchOn: function () { return launchOn; },
     readTrial: readTrial
   };
+})();
+
+/* ==================== Minimal alerts (Web Push) ====================
+ * Two triggers, checked once a day on the Worker after the scan:
+ * a watchlist stock crossing the user's own target price, and a
+ * new flag appearing on a watchlist stock. The check runs on the
+ * server, so it needs to know whose watchlist to check: the app
+ * sends the push subscription + the rules (tickers + target
+ * prices) to the Worker, keyed by the signed-in user id. Signed
+ * out, the panel explains that an account is needed. iOS only
+ * allows push in the installed (Home Screen) app, so in a browser
+ * tab the panel says that instead of failing silently. */
+(function srAlerts() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof localStorage === 'undefined') return;
+
+  var RELAY = 'https://stock-research-relay.supplessayings-6e6.workers.dev';
+  var KEY = 'sr_alerts_v1';
+  var btn = document.getElementById('alerts-toggle');
+  var statusEl = document.getElementById('alerts-status');
+  var valEl = document.getElementById('set-val-alerts');
+  if (!btn) return;
+
+  function readState() { return lsGet(KEY, { on: false }); }
+  function writeState(st) { lsSet(KEY, st); }
+  function uid() { return (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null; }
+  function standalone() {
+    try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+    catch (e) { return false; }
+  }
+  function pushSupported() {
+    return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+  }
+  function rules() {
+    return getWatchlist().map(function (w) {
+      return { t: String(w.ticker || '').toUpperCase(), target: isNum(w.target) ? w.target : null };
+    }).filter(function (r) { return r.t; });
+  }
+  function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
+  function paint() {
+    var on = !!readState().on;
+    btn.textContent = on ? 'Turn alerts off' : 'Turn alerts on';
+    btn.className = on ? 'btn-ghost' : 'btn-gold';
+    if (valEl) valEl.textContent = on ? 'On' : '';
+    if (!on) return;
+    if (!uid()) setStatus('Alerts are on for this device, but you are signed out — sign in so the daily check knows your watchlist.');
+    else setStatus('Alerts are on. One check a day after the scan: target-price crosses and new flags on your watchlist stocks.');
+  }
+  function urlB64ToUint8(base64String) {
+    var padding = '='.repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function post(path, payload) {
+    var resp = await fetch(RELAY + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!resp || !resp.ok) throw new Error('relay ' + (resp ? resp.status : 'down'));
+    return resp.json();
+  }
+
+  var syncTimer = null;
+  function syncRules() {
+    if (!readState().on) return;
+    var id = uid();
+    if (!id) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      post('/alerts-rules', { userId: id, rules: rules() }).catch(function () {});
+    }, 800);
+  }
+
+  async function enable() {
+    if (!uid()) {
+      setStatus('Sign in first — the daily check runs on the server, so it needs your account to know which watchlist is yours. Use Settings \u2192 Cloud sync, then come back here.');
+      return;
+    }
+    if (!pushSupported()) {
+      setStatus(standalone()
+        ? 'This device or browser doesn\u2019t support push alerts.'
+        : 'Push alerts need the installed app: tap Share \u2192 Add to Home Screen, open Mispriced from the Home Screen, then turn alerts on here.');
+      return;
+    }
+    if (!standalone() && /iphone|ipad|ipod/i.test(navigator.userAgent || '')) {
+      setStatus('On iPhone, push alerts only work in the installed app: tap Share \u2192 Add to Home Screen, open Mispriced from the Home Screen, then turn alerts on here.');
+      return;
+    }
+    try {
+      setStatus('Setting up\u2026');
+      var keyResp = await fetch(RELAY + '/push-key');
+      var keyJson = keyResp && keyResp.ok ? await keyResp.json() : null;
+      if (!keyJson || !keyJson.key) { setStatus('Alerts aren\u2019t available right now — the server isn\u2019t set up for push yet.'); return; }
+      var perm = await Notification.requestPermission();
+      if (perm !== 'granted') { setStatus('Notification permission wasn\u2019t granted, so alerts stay off. You can allow notifications for Mispriced in your device settings and try again.'); return; }
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(keyJson.key) });
+      }
+      await post('/alerts-sub', { userId: uid(), sub: sub.toJSON(), rules: rules() });
+      writeState({ on: true });
+      paint();
+    } catch (e) {
+      setStatus('Something went wrong turning alerts on. Check your connection and try again.');
+    }
+  }
+
+  async function disable() {
+    try {
+      var id = uid();
+      if (id) await post('/alerts-off', { userId: id });
+      if (pushSupported()) {
+        var reg = await navigator.serviceWorker.ready;
+        var sub = await reg.pushManager.getSubscription();
+        if (sub) await sub.unsubscribe();
+      }
+    } catch (e) { /* local state still turns off below */ }
+    writeState({ on: false });
+    setStatus('Alerts are off.');
+    paint();
+  }
+
+  btn.addEventListener('click', function () {
+    if (readState().on) disable(); else enable();
+  });
+  paint();
+  /* Re-sync the rules on open when alerts are on (covers target
+   * edits made on another device and synced down). */
+  if (readState().on) syncRules();
+
+  window.srAlerts = { syncRules: syncRules };
 })();
 
 /* ==================== Spotlight tour ====================

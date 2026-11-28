@@ -1497,6 +1497,7 @@ select { min-height: 48px; }
 .tg-cycle-link { display: block; margin: 4px auto 0; background: none; border: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
 .tg-due { text-align: center; font-size: 13.5px; font-weight: 700; margin: 10px 0 8px; }
 .tg-fine { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.5; }
+.tg-guar { text-align: center; font-size: 13px; font-weight: 700; color: var(--gold-deep); margin-top: 10px; line-height: 1.5; }
 
 /* ==== Spotlight tour (srTour, 2026-11-28) ==== */
 .tour-layer { position: fixed; inset: 0; z-index: 320; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); touch-action: none; overscroll-behavior: none; }
