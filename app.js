@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128200717';
+var APP_BUILD = 'stock-research-20261128201209';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3083,6 +3083,33 @@ function pxDateLabel(ts, spanDays) {
 }
 /* Slice the picked series to the window, keeping one point just
  * outside each edge so the line always spans the full width. */
+/* Smooth the drawn line (Justin's ask, 2026-11-28, from X's stock
+ * charts): raw closes joined by straight segments read jagged, so
+ * the slice points are densified with a Catmull-Rom pass -- the
+ * curve runs through every real close (scrub readouts at a data
+ * point stay exact), and each sample is clamped to its segment's
+ * endpoint range so the curve can never overshoot the data. The
+ * scrub and pinch geometry consume these same points, so the dot
+ * rides the visible line. */
+function pxSmoothPts(pts) {
+  if (!pts || pts.length < 3) return pts;
+  var n = pts.length;
+  var sub = Math.max(1, Math.min(16, Math.round(720 / (n - 1))));
+  if (sub < 2) return pts;
+  var out = [pts[0]];
+  for (var i = 0; i < n - 1; i++) {
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+    var lo = Math.min(p1.c, p2.c), hi = Math.max(p1.c, p2.c);
+    for (var k = 1; k < sub; k++) {
+      var t = k / sub, t2 = t * t, t3 = t2 * t;
+      var c = 0.5 * ((2 * p1.c) + (-p0.c + p2.c) * t + (2 * p0.c - 5 * p1.c + 4 * p2.c - p3.c) * t2 + (-p0.c + 3 * p1.c - 3 * p2.c + p3.c) * t3);
+      if (c < lo) c = lo; else if (c > hi) c = hi;
+      out.push({ ts: p1.ts + (p2.ts - p1.ts) * t, c: c });
+    }
+    out.push(p2);
+  }
+  return out;
+}
 function pxSlice(d, win) {
   var s = pxPickSeries(d, win);
   if (!s) return null;
@@ -3094,7 +3121,7 @@ function pxSlice(d, win) {
     inside.push({ ts: ts, c: s.closes[i] });
   }
   var pts = (before ? [before] : []).concat(inside, after ? [after] : []);
-  return { tier: s.tier, pts: pts, inside: inside, series: s };
+  return { tier: s.tier, pts: pxSmoothPts(pts), inside: inside, series: s };
 }
 /* Fetch one ladder tier from Yahoo (mirrors the old ensureRangeHist:
  * stored on the record and written through to the quote cache).
@@ -3158,8 +3185,13 @@ function pxChartSVG(d, win, slice) {
   var X = function (ts) { return padX + (ts - win.start) / (win.end - win.start) * (W - padX * 2); };
   var Y = function (v) { return padT + (max - v) / spanY * (H - padT - padB); };
   var line = pts.map(function (p) { return X(p.ts).toFixed(1) + ',' + Y(p.c).toFixed(1); }).join(' ');
+  var area = line + ' ' + X(pts[pts.length - 1].ts).toFixed(1) + ',' + (H - padB) + ' ' + X(pts[0].ts).toFixed(1) + ',' + (H - padB);
   var spanDays = (win.end - win.start) / 86400;
   var out = '<svg class="px-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Price chart">';
+  /* Gold gradient under the line (Justin's ask, 2026-11-28 -- X's
+   * charts fill green; ours is gold). */
+  out += '<defs><linearGradient id="px-goldfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8C73D" stop-opacity=".34"/><stop offset="1" stop-color="#F8C73D" stop-opacity="0"/></linearGradient></defs>';
+  out += '<polygon class="px-area" points="' + area + '" fill="url(#px-goldfill)"/>';
   if (isNum(d.high52) && spanDays <= 400) {
     var hy = Y(Math.min(d.high52, max));
     out += '<g class="px-hi52"><line class="px-hi-line" x1="' + padX + '" y1="' + hy + '" x2="' + (W - padX) + '" y2="' + hy + '" stroke="#B46A11" stroke-width="1.4" stroke-dasharray="5 4"/>' +
@@ -3284,6 +3316,7 @@ function bindPriceChart(d) {
   var read = $('sc-chart-read');
   if (!zone || !grp || !read) return;
   var poly = svg.querySelector('.px-line');
+  var areaEl = svg.querySelector('.px-area');
   var labL = svg.querySelector('.px-lab-l'), labR = svg.querySelector('.px-lab-r');
   var hiG = svg.querySelector('.px-hi52'), hiLine = svg.querySelector('.px-hi-line'), hiLab = svg.querySelector('.px-hi-lab');
   var line = grp.querySelector('.px-scrub-line'), dot = grp.querySelector('.px-scrub-dot'), halo = grp.querySelector('.px-scrub-halo');
@@ -3313,7 +3346,9 @@ function bindPriceChart(d) {
   function redraw() {
     if (!slice) return;
     var g = geom(slice);
-    poly.setAttribute('points', slice.pts.map(function (p) { return g.X(p.ts).toFixed(1) + ',' + g.Y(p.c).toFixed(1); }).join(' '));
+    var linePts = slice.pts.map(function (p) { return g.X(p.ts).toFixed(1) + ',' + g.Y(p.c).toFixed(1); }).join(' ');
+    poly.setAttribute('points', linePts);
+    if (areaEl && slice.pts.length) areaEl.setAttribute('points', linePts + ' ' + g.X(slice.pts[slice.pts.length - 1].ts).toFixed(1) + ',' + (H - padB) + ' ' + g.X(slice.pts[0].ts).toFixed(1) + ',' + (H - padB));
     if (labL) labL.textContent = pxDateLabel(scWin.start, spanDays());
     if (labR) labR.textContent = pxRightLabel(d, scWin, slice);
     if (hiG && hiLine && hiLab) {

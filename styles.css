@@ -1437,6 +1437,7 @@ select { min-height: 48px; }
  * line). The building stage and the trial gate render no .fr-grid
  * and keep the plain .fr-scroll behavior above. */
 .fr-scroll:has(.fr-grid) { overflow: hidden; }
+.fr-inner:has(.fr-grid) { min-height: 0; }
 .fr-inner:has(.fr-grid) .fr-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: 4px; }
 .fr-inner { flex: 1 1 auto; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
 .fr-kicker { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 6px; }
