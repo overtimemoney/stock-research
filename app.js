@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128160153';
+var APP_BUILD = 'stock-research-20261128161942';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1516,31 +1516,12 @@ function segShares(seg) {
  * filings, numbers-free by construction) over the real revenue
  * split from its 10-K segments. Renders only when at least one of
  * the two exists — never a guessed split. */
-/* Real-number specifics under the (numbers-free) AI line, from the
- * yearly statements already on the record: latest fiscal-year
- * revenue with its year-on-year move, plus gross margin. Added
- * 2026-11-28 at Justin's word that the section read too broad. */
-function bizFactsHtml(d) {
-  var yrs = (d.yearly || []).filter(function (y) { return isNum(y.rev) && y.rev > 0; });
-  if (!yrs.length) return '';
-  var last = yrs[yrs.length - 1];
-  var s = 'FY' + last.year + ' revenue ' + fmtCap(last.rev * 1e6);
-  var prev = yrs[yrs.length - 2];
-  if (prev && prev.year === last.year - 1) {
-    var g = (last.rev / prev.rev - 1) * 100;
-    if (isFinite(g)) s += ', ' + (g >= 0 ? 'up ' : 'down ') + fmtNum(Math.abs(g), 1) + '% on FY' + prev.year;
-  }
-  if (isNum(last.gm)) s += ' \u00b7 gross margin ' + fmtNum(last.gm, 0) + '%';
-  return '<p class="biz-facts">' + esc(s) + '.</p>';
-}
 function bizInnerHtml(d) {
   if (!d) return '';
   var segs = d.bizSegs || [];
-  var facts = bizFactsHtml(d);
-  if (!d.bizLine && segs.length < 2 && !facts) return '';
+  if (!d.bizLine && segs.length < 2) return '';
   var inner = '';
   if (d.bizLine) inner += '<p class="biz-line">' + esc(d.bizLine) + '</p>';
-  if (facts) inner += facts;
   if (segs.length >= 2) {
     inner += segs.map(function (sg) {
       var mgn = (isNum(sg.margin) && sg.margin >= -50 && sg.margin <= 100)
@@ -1820,8 +1801,9 @@ function moreBlockHtml(d) {
   if (!d) return '';
   /* More is a Pro feature (Justin's call, 2026-11-28): the CEO
    * background, How it makes money, Moat, Competitors and Market
-   * size sit behind the same entitlement as the Deep Dive. Every
-   * beta account has Pro, so beta members never see the lock. */
+   * size sit behind the same entitlement as the Deep Dive. Beta
+   * members are regular tier (his call later that day) -- Pro is
+   * by grant only, so most accounts see the lock. */
   if (!srPro()) return moreLockHtml();
   var secs = '';
   if (d.ceo) secs += '<div class="more-sec"><p class="earn-line ceo-line">' + ceoHeadHtml(d) + '</p>' + ceoInnerHtml(d) + '</div>';
@@ -3884,7 +3866,7 @@ function proSheetHtml() {
   }
   var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
   if (uid) {
-    return inc + '<p class="fineprint">Every beta account has Pro automatically. If you are signed in with your beta account, tap Check again — it switches on by itself, no code, no checkout.</p>' +
+    return inc + '<p class="fineprint">Pro is rolling out to beta accounts now. If your account has been granted access it switches on by itself — no code, no checkout yet.</p>' +
       '<button type="button" class="btn-gold" id="pro-check-btn">Check again</button>';
   }
   return inc + '<p class="fineprint">Pro follows your account, not this device — sign in to use it.</p>' +
@@ -3917,7 +3899,7 @@ async function ceoPrevFor(name, company, extract) {
   } catch (e) {}
   return null;
 }
-var BIZ_KEY = 'sr_biz_v3';
+var BIZ_KEY = 'sr_biz_v4';
 var SCAN_SHARED_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/scan';
 var AI_SWOT_CACHE_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/swot-cache';
 var AI_SWOT_KEY = 'sr_aiswot_v1';
