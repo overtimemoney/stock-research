@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128214909';
+var APP_BUILD = 'stock-research-20261128231144';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3933,6 +3933,7 @@ var AI_SWOT_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/s
 var BIZ_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/bizmodel';
 var TX_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/av-transcript';
 var TXSUM_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/tx-summary';
+var FILSUM_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/filing-summary';
 var PRO_CHECK_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/pro-check';
 var PRO_KEY = 'sr_pro_v1';
 function srPro() { var p = lsGet(PRO_KEY, null); return !!(p && p.pro); }
@@ -5000,13 +5001,23 @@ function renderStatement() {
     return '<button type="button" data-stmtfreq="' + pf[0] + '"' + (st.freq === pf[0] ? ' class="on"' : '') + '>' + pf[1] + '</button>';
   }).join('') + '</div>';
   var ext = '<p class="stmt-ext"><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=' + encodeURIComponent(st.T) + '&type=&dateb=&owner=include&count=10" target="_blank" rel="noopener">All filings on SEC.gov \u2197</a></p>';
-  body.innerHTML = head + seg + per + '<div id="stmt-read" class="stmt-read" hidden></div><div id="stmt-zone"><div class="skl-wrap" aria-hidden="true"><div class="skl skl-strip"></div><div class="skl skl-strip"></div><div class="skl skl-strip"></div><div class="skl skl-strip"></div></div></div>' + ext;
+  body.innerHTML = head + '<div id="fil-sum-zone"></div>' + seg + per + '<div id="stmt-read" class="stmt-read" hidden></div><div id="stmt-zone"><div class="skl-wrap" aria-hidden="true"><div class="skl skl-strip"></div><div class="skl skl-strip"></div><div class="skl skl-strip"></div><div class="skl skl-strip"></div></div></div>' + ext;
   body.querySelectorAll('[data-stmtkind]').forEach(function (b) {
     b.addEventListener('click', function () { stmtState.kind = b.getAttribute('data-stmtkind'); renderStatement(); });
   });
   body.querySelectorAll('[data-stmtfreq]').forEach(function (b) {
     b.addEventListener('click', function () { stmtState.freq = b.getAttribute('data-stmtfreq'); renderStatement(); });
   });
+  var fz = $('fil-sum-zone');
+  if (fz) {
+    if (filSumSession.T === st.T && filSumSession.html !== null) {
+      fz.innerHTML = filSumSession.html;
+      wireFilListen(fz);
+      bindProLock(fz);
+    } else {
+      loadFilSummary(st.T);
+    }
+  }
   var zone = $('stmt-zone');
   fetchStatement(st.T, st.kind, st.freq).then(function (data) {
     if (!zone || !document.body.contains(zone)) return;
@@ -5018,11 +5029,14 @@ function openStatements(d) {
   var ov = $('stmt-overlay');
   if (!ov) return;
   stmtState = { T: d.ticker, name: d.name || '', kind: 'inc', freq: 'y' };
+  filSumSession = { T: d.ticker, html: null, speech: '' };
+  filStopSpeak();
   ov.hidden = false;
   setMainLock('stmt', true);
   renderStatement();
 }
 function closeStatements() {
+  filStopSpeak();
   var ov = $('stmt-overlay');
   if (ov) ov.hidden = true;
   setMainLock('stmt', false);
@@ -11344,6 +11358,141 @@ async function loadTxSummary(T, Q) {
     z.innerHTML = '';
   } catch (e) {
     var z2 = $('tx-sum-zone');
+    if (z2) z2.innerHTML = '';
+  }
+}
+
+/* Filing summary (2026-11-28): the plain-language summary of the
+ * latest 10-K / 10-Q at the top of the statements sheet, above the
+ * tables. Pro-only like the call summary (the first Pro open gets
+ * it written by the Worker; after that it is served from the
+ * Worker's cache). Everyone else gets the lock row, and free opens
+ * never trigger a generation. When no summary can be had, the
+ * block quietly removes itself and the statements stand alone.
+ * The Listen button reads the summary aloud with the phone's own
+ * speech (Justin's call: read-aloud summaries, no recorded audio)
+ * -- no audio is generated or stored anywhere. */
+var filSumSession = { T: null, html: null, speech: '' };
+var filSpeechOn = false;
+
+function filSumLockHtml(j) {
+  var meta = (j && j.form) ? ' <span class="fil-sum-meta">' + esc(j.form) + '</span>' : '';
+  return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Filing summary' + meta + '</span>' +
+    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+}
+function filSumDate(iso) {
+  try {
+    var d = new Date(String(iso) + 'T12:00:00');
+    if (isNaN(d.getTime())) return String(iso || '');
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch (e) { return String(iso || ''); }
+}
+function filSumHtml(j) {
+  var s = j.summary;
+  var sec = function (title, arr) {
+    if (!arr || !arr.length) return '';
+    return '<div class="tx-sum-sec">' + esc(title) + '</div><ul class="tx-sum-list">' +
+      arr.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
+  };
+  var when = j.form ? ' <span class="fil-sum-meta">' + esc(j.form) + (j.filed ? ' \u00b7 filed ' + esc(filSumDate(j.filed)) : '') + '</span>' : '';
+  var listen = ('speechSynthesis' in window) ? '<button type="button" class="btn-ghost fil-listen">Listen</button>' : '';
+  return '<div class="tx-sum fil-sum"><div class="tx-sum-h fil-sum-h"><span>Filing summary' + when + '</span>' + listen + '</div>' +
+    '<div class="tx-sum-head">' + esc(s.headline) + '</div>' +
+    sec('What changed', s.changed) + sec('Numbers that matter', s.numbers) + sec('Watch-outs', s.watch) + '</div>';
+}
+function filSpeechText(s) {
+  var parts = [String(s.headline || '')];
+  var add = function (label, arr) {
+    if (arr && arr.length) { parts.push(label); arr.forEach(function (b) { parts.push(String(b)); }); }
+  };
+  add('What changed.', s.changed);
+  add('Numbers that matter.', s.numbers);
+  add('Watch-outs.', s.watch);
+  return parts.join(' ');
+}
+function filStopSpeak() {
+  filSpeechOn = false;
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  var b = document.querySelector('.fil-listen');
+  if (b) b.textContent = 'Listen';
+}
+function filSpeakToggle() {
+  if (!('speechSynthesis' in window)) return;
+  if (filSpeechOn) { filStopSpeak(); return; }
+  var text = filSumSession.speech;
+  if (!text) return;
+  try {
+    speechSynthesis.cancel();
+    /* Sentence-sized utterances: one long utterance gets cut off
+     * by mobile speech engines; a queue of sentences plays whole.
+     * Split only where a sentence end meets a new sentence (space +
+     * capital), so a figure like $77.7 billion is never cut in
+     * half at its decimal point. */
+    var parts = [], cur = '', ci, cc;
+    for (ci = 0; ci < text.length; ci++) {
+      cc = text[ci];
+      cur += cc;
+      if ((cc === '.' || cc === '!' || cc === '?') && ci + 1 < text.length &&
+          /\s/.test(text[ci + 1]) && /[A-Z"'(]/.test(text[ci + 2] || '')) {
+        parts.push(cur.trim());
+        cur = '';
+      }
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    if (!parts.length) parts = [text];
+    filSpeechOn = true;
+    var b = document.querySelector('.fil-listen');
+    if (b) b.textContent = 'Stop';
+    var pending = parts.length;
+    parts.forEach(function (p) {
+      var u = new SpeechSynthesisUtterance(String(p).trim());
+      u.rate = 1;
+      u.onend = u.onerror = function () { if (--pending <= 0) filStopSpeak(); };
+      speechSynthesis.speak(u);
+    });
+  } catch (e) { filStopSpeak(); }
+}
+function wireFilListen(scope) {
+  if (!scope) return;
+  var b = scope.querySelector('.fil-listen');
+  if (b) b.addEventListener('click', filSpeakToggle);
+}
+async function loadFilSummary(T) {
+  var zone = $('fil-sum-zone');
+  if (!zone) return;
+  var cached = lsGet(PRO_KEY, null);
+  if (!cached) { await refreshProStatus(); zone = $('fil-sum-zone'); if (!zone) return; }
+  if (!stmtState || stmtState.T !== T) return;
+  if (!srPro()) {
+    filSumSession = { T: T, html: filSumLockHtml(), speech: '' };
+    zone.innerHTML = filSumSession.html;
+    bindProLock(zone);
+    return;
+  }
+  zone.innerHTML = sklLinesHtml(3);
+  try {
+    var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+    var r = await fetch(FILSUM_URL + '?t=' + encodeURIComponent(T) + (uid ? '&u=' + encodeURIComponent(uid) : ''));
+    var j = await r.json();
+    var z = $('fil-sum-zone');
+    if (!z || !stmtState || stmtState.T !== T) return;
+    if (j && j.ok && j.summary) {
+      filSumSession = { T: T, html: filSumHtml(j), speech: filSpeechText(j.summary) };
+      z.innerHTML = filSumSession.html;
+      wireFilListen(z);
+      return;
+    }
+    if (j && j.locked) {
+      lsSet(PRO_KEY, { pro: false, ts: Date.now() });
+      filSumSession = { T: T, html: filSumLockHtml(j), speech: '' };
+      z.innerHTML = filSumSession.html;
+      bindProLock(z);
+      return;
+    }
+    filSumSession = { T: T, html: '', speech: '' };
+    z.innerHTML = '';
+  } catch (e) {
+    var z2 = $('fil-sum-zone');
     if (z2) z2.innerHTML = '';
   }
 }
