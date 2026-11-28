@@ -278,6 +278,13 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
 .alert.warn { background: var(--alert-warn-bg); border: 1.5px solid var(--amber2); color: var(--alert-warn-ink); }
 .alert.ok { background: var(--alert-ok-bg); border: 1.5px solid var(--alert-ok-line); color: var(--alert-ok-ink); }
 .chart-wrap { width: 100%; }
+.px-range-h { display: flex; align-items: center; }
+.px-range-wrap { position: relative; margin-left: auto; }
+.px-range-btn { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--gold); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.px-range-chev { font-size: 10px; opacity: .8; }
+.px-range-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 136px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; }
+.px-range-opt { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; border-radius: 9px; cursor: pointer; text-align: left; }
+.px-range-opt.on { color: var(--gold); }
 .chart-wrap svg { width: 100%; height: auto; display: block; }
 .nav-back { position: fixed; left: 14px; top: calc(10px + env(safe-area-inset-top)); z-index: 65; width: 40px; height: 40px; border-radius: 50%; background: var(--elev); border: 1.5px solid var(--line); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); cursor: pointer; padding: 0; }
 .nav-back svg { width: 20px; height: 20px; display: block; }

@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128201209';
+var APP_BUILD = 'stock-research-20261128204302';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3007,6 +3007,7 @@ function barChartSVG(pts, w, h) {
  * zooming out unlocks as the longer history lands. */
 var PX_MIN_SPAN = 10 * 86400; // seconds: never zoom past ~10 days
 var PX_TIERS = [ // finest first; wantSpan = the widest window this tier should draw
+  { key: 'hist1d', tsKey: 'hist1dTs', range: '1d', interval: '5m', wantSpan: 2 * 86400, tight: true },
   { key: 'histD', tsKey: 'histDTs', range: '1y', interval: '1d', wantSpan: 370 * 86400 },
   { key: 'history', tsKey: 'historyTs', range: null, interval: null, wantSpan: 370 * 86400 },
   { key: 'hist5w', tsKey: 'hist5wTs', range: '5y', interval: '1wk', wantSpan: 5 * 366 * 86400 },
@@ -3042,7 +3043,8 @@ function pxPickSeries(d, win) {
     if (!s) continue;
     var span = s.ts[s.ts.length - 1] - s.ts[0];
     if (!longest || span > longest.span) longest = { s: s, span: span };
-    if (s.ts[0] <= win.start + 172800 && s.ts[s.ts.length - 1] >= win.end - 172800) return s;
+    var tol = PX_TIERS[i].tight ? 900 : 172800;
+    if (s.ts[0] <= win.start + tol && s.ts[s.ts.length - 1] >= win.end - tol) return s;
   }
   return longest ? longest.s : null;
 }
@@ -3051,11 +3053,84 @@ function pxDefaultWin(d) {
   if (!b) return null;
   return { start: Math.max(b.start, b.end - 365 * 86400), end: b.end };
 }
+/* Range snap presets (Justin's ask, 2026-11-28): a small dropdown
+ * on the price chart jumps the window to a fixed horizon. 1D is the
+ * last trading session on the intraday tier; the rest count back
+ * from the latest data point and clamp to whatever history exists. */
+var PX_RANGES = [
+  { key: '1D', days: 0 },
+  { key: '1W', days: 7 },
+  { key: '1M', days: 30 },
+  { key: '1Y', days: 365 },
+  { key: '5Y', days: 1826 },
+  { key: '10Y', days: 3652 }
+];
+var scRangePreset = '1Y';
+function pxSyncRangeLabel(d) {
+  var label = $('sc-range-label');
+  if (label) label.textContent = scRangePreset || (scWin ? pxSpanLabel(scWin, d) : '1Y');
+  var menu = $('sc-range-menu');
+  if (menu) menu.querySelectorAll('[data-range]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-range') === scRangePreset); });
+}
+async function pxSnapRange(d, key) {
+  var b = pxBounds(d);
+  if (!b) return;
+  if (key === '1D') {
+    var tier = PX_TIERS[0];
+    var s = pxTierSeries(d, tier);
+    if (s) {
+      /* A series from a previous day is stale on a trading day:
+       * drop it and refetch (weekends keep Friday's session). */
+      var gd = new Date().getDay();
+      if (new Date(s.ts[s.ts.length - 1] * 1000).toDateString() !== new Date().toDateString() && gd !== 0 && gd !== 6) { delete d[tier.key]; delete d[tier.tsKey]; s = null; }
+    }
+    if (!s) { await pxEnsureTier(d, tier); s = pxTierSeries(d, tier); }
+    if (!s) return; // no intraday data: leave the chart where it is
+    scRangePreset = '1D';
+    scWin = pxClampWin(d, { start: s.ts[0], end: s.ts[s.ts.length - 1] });
+  } else {
+    var days = 365;
+    PX_RANGES.forEach(function (r) { if (r.key === key) days = r.days; });
+    scRangePreset = key;
+    scWin = pxClampWin(d, { start: b.end - days * 86400, end: b.end });
+    if (days * 86400 < PX_MIN_SPAN) scWin = { start: Math.max(b.start, b.end - days * 86400), end: b.end };
+  }
+  renderScChart(d);
+}
+var _pxRangeDoc = null;
+function bindPxRange(d) {
+  var btn = $('sc-range-btn'), menu = $('sc-range-menu');
+  if (!btn || !menu || btn._pxBound) return;
+  btn._pxBound = true;
+  function setOpen(open) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    ddAnimBody(menu, open);
+    if (open) pxSyncRangeLabel(d);
+  }
+  btn.addEventListener('click', function () { setOpen(menu.hidden); });
+  menu.querySelectorAll('[data-range]').forEach(function (opt) {
+    opt.addEventListener('click', function () { setOpen(false); pxSnapRange(d, opt.getAttribute('data-range')); });
+  });
+  if (_pxRangeDoc) document.removeEventListener('pointerdown', _pxRangeDoc, true);
+  _pxRangeDoc = function (e) {
+    if (!menu.hidden && !e.target.closest('.px-range-wrap')) setOpen(false);
+  };
+  document.addEventListener('pointerdown', _pxRangeDoc, true);
+  menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+}
 function pxClampWin(d, win) {
   var b = pxBounds(d);
   if (!b || !win) return win;
   var maxSpan = Math.max(b.end - b.start, PX_MIN_SPAN);
-  var span = Math.min(Math.max(win.end - win.start, PX_MIN_SPAN), maxSpan);
+  var minSpan = PX_MIN_SPAN;
+  /* A window sitting on the intraday session may be as short as
+   * the session itself (the 1D range snap). */
+  var iday0 = PX_TIERS[0].tight ? pxTierSeries(d, PX_TIERS[0]) : null;
+  if (iday0 && win.start >= iday0.ts[0] - 900 && win.end <= iday0.ts[iday0.ts.length - 1] + 900) {
+    minSpan = Math.min(minSpan, Math.max(1800, iday0.ts[iday0.ts.length - 1] - iday0.ts[0]));
+  }
+  if (scWin && scWin.end - scWin.start > 0 && scWin.end - scWin.start < minSpan) minSpan = scWin.end - scWin.start;
+  var span = Math.min(Math.max(win.end - win.start, minSpan), maxSpan);
   var start = win.start, end = start + span;
   if (start < b.start) { start = b.start; end = start + span; }
   if (end > b.end) { end = b.end; start = end - span; }
@@ -3210,15 +3285,14 @@ function pxChartSVG(d, win, slice) {
 function renderScChart(d) {
   var box = $('sc-chart-box');
   if (!box) return;
-  if (scWinTicker !== d.ticker) { scWin = null; scWinTicker = d.ticker; }
+  if (scWinTicker !== d.ticker) { scWin = null; scRangePreset = '1Y'; scWinTicker = d.ticker; }
   if (!d.history || d.history.length < 2) {
     box.innerHTML = '<div class="status">Price history is not available for this one.</div>';
     return;
   }
   if (!scWin) scWin = pxDefaultWin(d);
   scWin = pxClampWin(d, scWin);
-  var label = $('sc-range-label');
-  if (label) label.textContent = pxSpanLabel(scWin, d);
+  pxSyncRangeLabel(d);
   var slice = pxSlice(d, scWin);
   if (!slice || slice.pts.length < 2) {
     box.innerHTML = '<div class="status">No prices in this window.</div>';
@@ -3227,6 +3301,7 @@ function renderScChart(d) {
   box.innerHTML = '<div id="sc-chart-read" class="pf-bench-read"></div>' +
     '<div class="chart-wrap">' + pxChartSVG(d, scWin, slice) + '</div>';
   bindPriceChart(d);
+  bindPxRange(d);
   // Ladder upkeep: fetch the tier this span wants, and the full
   // history (it sets the zoom-out limit), in the background. If a
   // finer tier lands for the current window, redraw with it.
@@ -3359,10 +3434,10 @@ function bindPriceChart(d) {
         hiLab.setAttribute('y', hy - 4);
       } else hiG.style.display = 'none';
     }
-    var label = $('sc-range-label');
-    if (label) label.textContent = pxSpanLabel(scWin, d);
+    pxSyncRangeLabel(d);
   }
   function applyWin(win) {
+    scRangePreset = null; // a hand-zoomed window is no preset
     scWin = pxClampWin(d, win);
     slice = pxSlice(d, scWin);
     redraw();
@@ -3505,6 +3580,7 @@ function bindPriceChart(d) {
         if (now - lastTap < 320) {
           lastTap = 0;
           hapticTick();
+          scRangePreset = '1Y';
           scWin = pxDefaultWin(d);
           renderScChart(d);
           return;
@@ -4330,7 +4406,11 @@ function renderScorecard(d) {
   html += earnLineHtml(d);
 
   if (d.history && d.history.length >= 2) {
-    html += '<div class="section-h">Price — <span class="gold-text" id="sc-range-label">1 year</span></div>' +
+    html += '<div class="section-h px-range-h">Price' +
+      '<span class="px-range-wrap"><button type="button" class="px-range-btn" id="sc-range-btn" aria-haspopup="true" aria-expanded="false"><span id="sc-range-label">1Y</span> <span class="px-range-chev">\u25be</span></button>' +
+      '<div class="px-range-menu" id="sc-range-menu" hidden>' +
+      PX_RANGES.map(function (r) { return '<button type="button" class="px-range-opt' + (r.key === '1Y' ? ' on' : '') + '" data-range="' + r.key + '">' + r.key + '</button>'; }).join('') +
+      '</div></span></div>' +
       '<div id="sc-chart-box"></div>';
   }
   html += fvBarHtml(d);
