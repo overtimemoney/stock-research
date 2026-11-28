@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128161942';
+var APP_BUILD = 'stock-research-20261128163650';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5650,6 +5650,8 @@ function runProjection() {
     var hlTxt = pjT + ' \u2192 ' + hpTxt + (ym ? ' by ' + ym[1] : '');
     html += '<div class="pj-headline' + (hlTxt.length > 22 ? ' sm' : '') + '">' + esc(pjT) + ' \u2192 <span class="pj-hl-price">' + esc(hpTxt) + '</span>' + (ym ? ' by ' + ym[1] : '') + '</div>';
   }
+  /* Disclaimer under the projected price (Justin's ask, 2026-11-28). */
+  html += '<p class="fineprint">Not financial advice \u2014 the projected price is an estimate built from the assumptions above, not a prediction or a recommendation.</p>';
   var growths = pjGrowths(base, path), exLine = '', gPrev = base, hasNeg = isNum(base) && base <= 0;
   for (var gi = 0; gi < path.length; gi++) {
     if (isNum(path[gi].eps) && path[gi].eps <= 0 && !path[gi].ttm) hasNeg = true;
