@@ -1300,21 +1300,6 @@ select { min-height: 48px; }
 .scan-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--line); transition: background .15s ease; }
 .scan-dot.on::after { background: var(--gold); }
 
-/* First-time walkthrough tips (srWalkthrough): a small fixed card
- * anchored near the element it describes — no scrim, no layout
- * shift, clamped inside the viewport. The anchor gets a subtle
- * gold outline (gentle pulse unless reduced motion). */
-.walk-scrim { position: fixed; inset: 0; z-index: 69; pointer-events: none; }
-.walk-dim { position: fixed; background: rgba(22, 22, 22, .52); pointer-events: auto; }
-.walk-tip { position: fixed; z-index: 70; background: var(--elev); border: 1.5px solid var(--gold); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); box-sizing: border-box; }
-.walk-copy { margin: 0 0 6px; font-size: 14px; line-height: 1.45; font-weight: 600; color: var(--ink); }
-.walk-hint { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); }
-.walk-anchor { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
-@media (prefers-reduced-motion: no-preference) {
-  .walk-anchor { animation: walk-pulse 1.6s ease-in-out infinite; }
-  @keyframes walk-pulse { 0%, 100% { outline-color: var(--gold); } 50% { outline-color: rgba(248,199,61,.25); } }
-}
-
 /* Polish pass (2026-11-24, from Caleb's 20-details list): smooth
  * continuous corners (squircle) on the main surfaces where the
  * browser supports them -- border-radius stays as the fallback --
@@ -1381,3 +1366,74 @@ select { min-height: 48px; }
 #del-sheet .sheet-btns .btn-ghost { flex: 1; }
 .btn-danger-fill { flex: 1; background: var(--bad); border: 1px solid var(--bad); color: #fff; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .btn-danger-fill:disabled { opacity: .5; cursor: default; }
+
+/* ==== First-run picks + building moment, trial gate (2026-11-28) ==== */
+.fr-overlay { position: fixed; inset: 0; z-index: 210; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+.fr-overlay[hidden] { display: none; }
+.fr-scroll { height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding: calc(24px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+.fr-inner { flex: 1 1 auto; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
+.fr-kicker { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 6px; }
+.fr-h { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 0 0 6px; }
+.fr-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+.fr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.fr-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 4px 9px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; font: inherit; cursor: pointer; color: var(--ink); transition: border-color .15s ease, transform .1s ease; }
+.fr-pick:active { transform: scale(.96); }
+.fr-pick .fr-t { font-size: 13px; font-weight: 800; }
+.fr-pick .fr-n { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.25; }
+.fr-pick.sel { border-color: var(--gold-deep); background: var(--chip-bg); }
+.fr-check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); color: #141414; font-size: 13px; font-weight: 900; line-height: 20px; text-align: center; display: none; }
+.fr-pick.sel .fr-check { display: block; }
+.fr-foot { margin-top: auto; padding-top: 16px; }
+.fr-count { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 10px; }
+.fr-count b { color: var(--gold-deep); }
+.fr-continue { width: 100%; }
+.fr-continue:disabled { opacity: .45; cursor: default; }
+.fr-skip { display: block; margin: 12px auto 0; background: none; border: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 4px; }
+.fr-stage { display: flex; align-items: center; gap: 10px; padding: 13px 2px; font-size: 16px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--row-line); }
+.fr-stage .fr-dot { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 13px; color: transparent; }
+.fr-stage.on { color: var(--ink); }
+.fr-stage.on .fr-dot { border-color: var(--gold-deep); }
+.fr-stage.on .fr-dot::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); animation: fr-pulse 0.9s ease-in-out infinite; }
+.fr-stage.done { color: var(--ink); }
+.fr-stage.done .fr-dot { border-color: var(--good); background: var(--good); color: #fff; }
+.fr-stage.done .fr-dot::after { content: none; }
+@keyframes fr-pulse { 0%, 100% { transform: scale(.7); opacity: .6; } 50% { transform: scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fr-stage.on .fr-dot::after { animation: none; } }
+/* Trial gate screens */
+.tg-preview { background: var(--alert-warn-bg); color: var(--alert-warn-ink); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 14px; text-align: center; }
+.tg-chart-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px 6px; margin: 6px 0 14px; }
+.tg-big { font-size: 30px; text-align: center; margin: 18px 0 8px; }
+.tg-center { text-align: center; }
+.tg-tl { margin: 8px 0 4px; }
+.tg-tl-row { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--row-line); }
+.tg-tl-row:last-child { border-bottom: none; }
+.tg-tl-ico { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: var(--chip-bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--gold-deep); }
+.tg-tl-t { font-weight: 800; font-size: 15px; }
+.tg-tl-d { color: var(--muted); font-size: 13px; margin-top: 1px; }
+.tg-plans { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.tg-plan { position: relative; text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; font: inherit; color: var(--ink); cursor: pointer; width: 100%; }
+.tg-plan.sel { border-color: var(--gold-deep); background: var(--chip-bg); }
+.tg-plan-top { display: flex; justify-content: space-between; align-items: baseline; }
+.tg-plan-name { font-size: 17px; font-weight: 800; }
+.tg-plan-price { font-size: 17px; font-weight: 800; }
+.tg-plan-price span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tg-plan-d { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.tg-badge { position: absolute; top: -10px; left: 12px; background: var(--gold); color: #141414; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
+.tg-cycle-link { display: block; margin: 4px auto 0; background: none; border: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+.tg-due { text-align: center; font-size: 13.5px; font-weight: 700; margin: 10px 0 8px; }
+.tg-fine { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.5; }
+
+/* ==== Spotlight tour (srTour, 2026-11-28) ==== */
+.tour-layer { position: fixed; inset: 0; z-index: 320; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+.tour-dim { position: fixed; background: rgba(18, 18, 18, .62); }
+.tour-ring { position: fixed; border: 3px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 4px rgba(248, 199, 61, .18); pointer-events: none; box-sizing: border-box; }
+.tour-card { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; background: var(--elev); color: var(--ink); border-radius: 16px; padding: 16px 16px 13px; box-shadow: 0 14px 40px rgba(0,0,0,.4); box-sizing: border-box; }
+.tour-card.top { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+.tour-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: none; background: none; font-size: 19px; line-height: 1; color: var(--muted); cursor: pointer; }
+.tour-title { font-size: 17px; font-weight: 800; margin: 0 26px 5px 0; }
+.tour-body { font-size: 14px; line-height: 1.5; color: var(--ink2); margin: 0 0 14px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-skip { background: none; border: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 6px 2px; }
+.tour-count { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tour-next { padding: 10px 22px; }
+.tour-next:disabled { opacity: .5; cursor: default; }

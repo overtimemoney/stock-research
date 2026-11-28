@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128163650';
+var APP_BUILD = 'stock-research-20261128170110';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4483,9 +4483,6 @@ function renderScorecard(d) {
     '. Figures can differ slightly between sources and from your broker. Research tool, not financial advice.</p>';
   html += '</div>';
   $('score-result').innerHTML = html;
-  /* First-time walkthrough hook: a rendered scorecard retires the
-   * search tip and arms the scores/flags tips (see srWalkthrough). */
-  try { if (window.srWalkNote) window.srWalkNote('scorecard'); } catch (e) {}
   $('score-empty').style.display = 'none';
   projStripFill('sc-proj', d.ticker);
   overallFill('sc-overall-v', d);
@@ -14796,6 +14793,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
 
   function schedule(kind) {
     if (timer || sheetEl) return; // one prompt at a time, ever
+    showRetries = 0;
     timer = setTimeout(function () {
       timer = null;
       try { tryShow(kind); } catch (e) {}
@@ -14805,14 +14803,35 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function quizOpen() {
     try {
       var ov = document.getElementById('ob-overlay');
-      return !!ov && !ov.hidden;
+      if (ov && !ov.hidden) return true;
+      /* The first-run picks/building overlay and the trial gate
+       * (2026-11-28) are full-screen moments too: the grid seeds the
+       * watchlist through addToWatchlist, which is exactly the save
+       * this prompt watches — it must wait for the flow to finish,
+       * not fire over the building overlay. */
+      var fr = document.getElementById('fr-overlay');
+      if (fr && !fr.hidden) return true;
+      var tg = document.getElementById('tg-overlay');
+      if (tg && !tg.hidden) return true;
+      if (document.getElementById('tour-layer')) return true;
+      return false;
     } catch (e) { return false; }
   }
 
+  var showRetries = 0;
   function tryShow(kind) {
     if (sheetEl) return;
     if (alreadyShown(kind)) return;
-    if (quizOpen()) return; // never during the onboarding quiz
+    if (quizOpen()) {
+      /* Never during the quiz or the first-run flow — but the
+       * first-run seeding IS this prompt's trigger now, so retry a
+       * few times instead of dropping the one allowed showing. */
+      if (showRetries < 6) {
+        showRetries++;
+        setTimeout(function () { try { tryShow(kind); } catch (e) {} }, 4000);
+      }
+      return;
+    }
     if (detectSignedIn() !== false) return; // signed in, or unsure: stay silent
     markShown(kind); // shown once = consumed, whatever they tap
     buildSheet();
@@ -14981,6 +15000,20 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function otherSheetOpen() {
     try { return !!document.querySelector('.pf-sheet-bg'); } catch (e) { return false; }
   }
+  /* The first-run picks/building overlay and the trial gate
+   * (2026-11-28) sit between the quiz finish and the app: the
+   * install sheet must wait for them to close, not land on top. */
+  var frRetries = 0;
+  function firstRunOpen() {
+    try {
+      var fr = document.getElementById('fr-overlay');
+      if (fr && !fr.hidden) return true;
+      var tg = document.getElementById('tg-overlay');
+      if (tg && !tg.hidden) return true;
+      if (document.getElementById('tour-layer')) return true;
+    } catch (e) {}
+    return false;
+  }
   function quizOpen() {
     try {
       var ov = document.getElementById('ob-overlay');
@@ -15079,6 +15112,13 @@ if (typeof document !== 'undefined' && document.getElementById) {
     if (alreadyShown()) return;
     if (isStandalone() || detectVariant() === 'desktop') { markShown(); return; }
     if (quizOpen()) return;
+    if (firstRunOpen()) {
+      if (frRetries < 12) {
+        frRetries++;
+        timer = setTimeout(function () { timer = null; try { tryAutoShow(); } catch (e) {} }, 3000);
+      }
+      return;
+    }
     if (otherSheetOpen()) {
       if (retries < 1) {
         retries++;
@@ -15096,6 +15136,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
         if (!e || !e.detail || e.detail.mode !== 'auto') return;
         if (timer || sheetEl) return;
         retries = 0;
+        frRetries = 0;
         timer = setTimeout(function () {
           timer = null;
           try { tryAutoShow(); } catch (err) {}
@@ -15193,342 +15234,869 @@ if (typeof document !== 'undefined' && document.getElementById) {
   } catch (e) {}
 })();
 
-/* ==================== First-time walkthrough ====================
- * Four coach-mark tips for genuinely new users (Justin's rules,
- * 2026-11-22): SHORT (four tips, one sentence each — essentials
- * only), in the NATURAL FLOW of first use (search -> scores ->
- * flags -> daily Top 10), and a tip renders ONLY while the UI it
- * describes is actually on screen. State is one LOCAL-ONLY key,
- * sr_walk_v1 ({armed, seen:{search,scores,flags,top10}}) — never
- * synced (kept out of SR_SYNC_DEFS).
+/* ==================== First-run stock picks + building moment ========
+ * The Spotify move from the onboarding studies (2026-11-28): right
+ * after a first-run (auto) quiz finish, a new user picks 3+ stocks
+ * they own or follow from a logo grid instead of facing a blank
+ * watchlist and a search box. Picks seed the watchlist through the
+ * NORMAL add path (addToWatchlist), so cloud sync and the first-save
+ * account prompt observe exactly the writes a manual add makes.
+ * The account prompt defers while this overlay is up (see its
+ * quizOpen guard) and the install prompt waits too, so the sheets
+ * land after the flow, in their usual order.
  *
- * Arming is deliberately narrow: the state is created ONLY when a
- * first-run quiz finishes in mode 'auto' after this build shipped.
- * Profiles already onboarded before then never get armed by
- * initApp, so existing users (incl. Justin) never see tips mid-use.
- * Settings -> Learn -> "Walkthrough" re-arms manually as a preview:
- * it resets the seen flags and restarts from Tip 1 (documented
- * choice — the preview simply re-runs the real walkthrough).
+ * The building moment is the Purpose move, honest version: three
+ * named stages over REAL work — fetchStock (the scorecard data
+ * path) for every pick, then scoreStock/riskScore over what loaded,
+ * then the flagsFor cliff/trap pass. Each stage displays at least
+ * ~600ms so it can be read; the whole thing is hard-capped at ~6s
+ * and proceeds with whatever loaded by then.
  *
- * One tip at a time, in flow order. A tip never renders while the
- * quiz overlay, a bottom sheet (account/install/sign-in), the
- * holders/chart overlays or the stock overview panel is open — the
- * poller just waits, then shows it if its trigger still holds.
- *
- * Interaction model (Justin's rules, 2026-11-26, superseding the
- * original no-scrim design): while a tip is up, a scrim greys out
- * EVERYTHING except the element the tip points at — four dim
- * rects leave a hole over the anchor (for the search tip the hole
- * covers the whole search form plus the suggestions list). Taps
- * on the dim are swallowed. There is no Got it, no x, no
- * tap-away dismiss: a tip clears ONLY by doing what it points at
- * — running a search (retires via srWalkNote), tapping a score,
- * tapping the flags block, or tapping a stock in the Top 10 card.
- * The card is fixed-position, clamped to the viewport, placed
- * above/below its anchor without covering it, and the anchor
- * gets a subtle gold outline while its tip is up. */
-(function srWalkthrough() {
+ * Delivery: the flow lands on the seeded Watchlist (entry 1 only —
+ * initApp's sr_entries_v1 / sr_start_v1 rules govern later entries,
+ * untouched). A 'market' start choice is still honored: the grid
+ * runs first, then the user lands on Market with the watchlist
+ * seeded. Settings quiz replays (mode 'replay') never show the
+ * grid and never re-seed. State is one LOCAL-ONLY key,
+ * sr_firstrun_v1 — never synced (kept out of SR_SYNC_DEFS). */
+(function srFirstRun() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (typeof localStorage === 'undefined') return;
 
-  var KEY = 'sr_walk_v1';
-  var COPIES = {
-    search: 'Start here \u2014 type any ticker or company name.',
-    scores: 'Every stock gets two scores \u2014 Value for cheapness, Safety for risk (higher = safer). Tap a score to see its math.',
-    flags: 'Flags are early warnings \u2014 earnings cliffs, cheap-P/E traps, cyclical peaks.',
-    top10: 'This card ranks the whole market every day \u2014 the Top 10 value-and-safety picks.'
-  };
-  var ORDER = ['search', 'scores', 'flags', 'top10'];
-  /* Latches set by render events (via window.srWalkNote); a latched
-   * tip still waits until its anchor is on screen right now. */
-  var latched = { scores: false, flags: false };
-  var cardEl = null, anchorEl = null, current = null, scrimEl = null;
+  var KEY = 'sr_firstrun_v1';
+  var overlay = document.getElementById('fr-overlay');
+  var body = document.getElementById('fr-body');
+  if (!overlay || !body) return;
 
-  function buildScrim() {
-    if (scrimEl) return;
-    scrimEl = document.createElement('div');
-    scrimEl.className = 'walk-scrim';
-    scrimEl.setAttribute('aria-hidden', 'true');
-    scrimEl.innerHTML = '<div class="walk-dim"></div><div class="walk-dim"></div><div class="walk-dim"></div><div class="walk-dim"></div>';
-    /* Taps on the grey are swallowed whole: the only live area
-     * on screen is the hole over the anchor. */
-    var swallow = function (e) { e.preventDefault(); e.stopPropagation(); };
-    scrimEl.addEventListener('pointerdown', swallow, true);
-    scrimEl.addEventListener('click', swallow, true);
-    document.body.appendChild(scrimEl);
-  }
+  var PICKS = [
+    ['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['NVDA', 'NVIDIA'], ['AMZN', 'Amazon'],
+    ['GOOGL', 'Alphabet'], ['META', 'Meta'], ['TSLA', 'Tesla'], ['BRK.B', 'Berkshire Hathaway'],
+    ['JPM', 'JPMorgan'], ['V', 'Visa'], ['MA', 'Mastercard'], ['COST', 'Costco'],
+    ['WMT', 'Walmart'], ['HD', 'Home Depot'], ['NFLX', 'Netflix'], ['AMD', 'AMD'],
+    ['AVGO', 'Broadcom'], ['LLY', 'Eli Lilly'], ['XOM', 'Exxon Mobil'], ['UNH', 'UnitedHealth'],
+    ['PG', 'Procter & Gamble'], ['KO', 'Coca-Cola'], ['DIS', 'Disney'], ['NKE', 'Nike']
+  ];
+  var STAGES = ['Pulling the numbers\u2026', 'Scoring value & safety\u2026', 'Checking for cliffs\u2026'];
+  var selected = {};
+  var selCount = 0;
+  var running = false;
 
-  function holeRect() {
-    if (!anchorEl) return null;
-    var r = anchorEl.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > window.innerHeight) return null;
-    var out = { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
-    if (current === 'search') {
-      var f = document.getElementById('search-form');
-      if (f) {
-        var fr = f.getBoundingClientRect();
-        out.top = Math.min(out.top, fr.top); out.left = Math.min(out.left, fr.left);
-        out.right = Math.max(out.right, fr.right); out.bottom = Math.max(out.bottom, fr.bottom);
-      }
-      var ac = document.querySelector('.ac-list');
-      if (ac) {
-        var ar = ac.getBoundingClientRect();
-        if (ar.height > 0 && ar.width > 0) {
-          out.left = Math.min(out.left, ar.left); out.right = Math.max(out.right, ar.right);
-          out.bottom = Math.max(out.bottom, ar.bottom);
-        }
-      }
-    }
-    var pad = 6;
-    out.top = Math.max(0, out.top - pad); out.left = Math.max(0, out.left - pad);
-    out.right = Math.min(window.innerWidth, out.right + pad);
-    out.bottom = Math.min(window.innerHeight, out.bottom + pad);
-    return out;
-  }
-
-  function placeScrim() {
-    if (!scrimEl) return;
-    var h = holeRect();
-    if (!h) { scrimEl.style.display = 'none'; return; }
-    scrimEl.style.display = '';
-    var W = window.innerWidth, H = window.innerHeight, d = scrimEl.children;
-    d[0].style.cssText = 'top:0;left:0;width:' + W + 'px;height:' + h.top + 'px';
-    d[1].style.cssText = 'top:' + h.bottom + 'px;left:0;width:' + W + 'px;height:' + Math.max(0, H - h.bottom) + 'px';
-    d[2].style.cssText = 'top:' + h.top + 'px;left:0;width:' + h.left + 'px;height:' + Math.max(0, h.bottom - h.top) + 'px';
-    d[3].style.cssText = 'top:' + h.top + 'px;left:' + h.right + 'px;width:' + Math.max(0, W - h.right) + 'px;height:' + Math.max(0, h.bottom - h.top) + 'px';
-  }
-
-  function read() {
+  function readState() {
     try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }
     catch (e) { return null; }
   }
-  function write(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  function armFresh() {
-    write({ armed: true, seen: { search: 0, scores: 0, flags: 0, top10: 0 } });
+  function writeState(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function startChoice() { try { return localStorage.getItem('sr_start_v1'); } catch (e) { return null; } }
+
+  function updateCount() {
+    var c = document.getElementById('fr-count');
+    var btn = document.getElementById('fr-continue');
+    if (btn) btn.disabled = selCount < 3;
+    if (!c) return;
+    if (selCount === 0) c.textContent = 'Tap the stocks you own or follow';
+    else if (selCount < 3) c.innerHTML = '<b>' + selCount + ' picked</b> \u2014 pick ' + (3 - selCount) + ' more';
+    else c.innerHTML = '<b>' + selCount + ' picked</b> \u2014 you\u2019re set';
   }
+
+  function showGrid() {
+    selected = {}; selCount = 0;
+    var h = '<div class="fr-kicker">One quick step</div>' +
+      '<h2 class="fr-h">Pick 3 or more stocks you own or follow.</h2>' +
+      '<p class="fr-sub">We\u2019ll score them right now and build your first watchlist.</p>' +
+      '<div class="fr-grid">';
+    PICKS.forEach(function (p) {
+      h += '<button type="button" class="fr-pick" data-pick="' + esc(p[0]) + '">' +
+        '<span class="fr-check">\u2713</span>' + logoTile(p[0], 'lg') +
+        '<span class="fr-t">' + esc(p[0]) + '</span><span class="fr-n">' + esc(p[1]) + '</span></button>';
+    });
+    h += '</div><div class="fr-foot">' +
+      '<p class="fr-count" id="fr-count"></p>' +
+      '<button type="button" class="btn-gold fr-continue" id="fr-continue" disabled>Score my stocks</button>' +
+      '<button type="button" class="fr-skip" id="fr-skip">I don\u2019t own any stocks yet</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    updateCount();
+    body.querySelectorAll('.fr-pick').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-pick');
+        if (selected[t]) { delete selected[t]; selCount--; b.classList.remove('sel'); }
+        else { selected[t] = 1; selCount++; b.classList.add('sel'); }
+        updateCount();
+      });
+    });
+    var cont = document.getElementById('fr-continue');
+    if (cont) cont.addEventListener('click', seedAndBuild);
+    var skip = document.getElementById('fr-skip');
+    if (skip) skip.addEventListener('click', skipGrid);
+  }
+
+  function fireDone() {
+    try {
+      var ev;
+      try { ev = new CustomEvent('sr-firstrun-done', { detail: {} }); }
+      catch (e2) {
+        ev = document.createEvent('Event');
+        ev.initEvent('sr-firstrun-done', true, false);
+        ev.detail = {};
+      }
+      window.dispatchEvent(ev);
+    } catch (e) {}
+  }
+
+  function skipGrid() {
+    writeState({ stage: 'done', skipped: 1, ts: Date.now() });
+    overlay.hidden = true;
+    var choice = startChoice();
+    try {
+      if (choice === 'top10') switchTab('watchlist');
+      else if (choice === 'market') switchTab('market');
+    } catch (e) {}
+    fireDone();
+  }
+
+  function seedAndBuild() {
+    if (running || selCount < 3) return;
+    running = true;
+    var picks = [];
+    PICKS.forEach(function (p) { if (selected[p[0]]) picks.push(p[0]); });
+    writeState({ stage: 'building', picks: picks, ts: Date.now() });
+    /* Seed through the normal add path — same writes, same sync,
+     * same first-save account prompt as a manual add. */
+    picks.forEach(function (t) { try { addToWatchlist(t, null); } catch (e) {} });
+    showBuilding(picks);
+  }
+
+  function showBuilding(picks) {
+    var h = '<div class="fr-kicker">Building your watchlist</div>' +
+      '<h2 class="fr-h">Scoring your ' + picks.length + ' stocks\u2026</h2>' +
+      '<p class="fr-sub">Real numbers, pulled live \u2014 the same check the app runs on any stock.</p><div style="margin-top:6px">';
+    STAGES.forEach(function (s, i) {
+      h += '<div class="fr-stage" id="fr-stage-' + i + '"><span class="fr-dot">\u2713</span><span>' + s + '</span></div>';
+    });
+    h += '</div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    runBuild(picks);
+  }
+
+  function runBuild(picks) {
+    var T0 = Date.now();
+    var HARD = 6000, MIN_STAGE = 600;
+    var fetched = {};
+    var fetchDone = false;
+    var jobs = picks.map(function (t) {
+      return Promise.resolve()
+        .then(function () { return fetchStock(t); })
+        .then(function (d) { fetched[t] = d; }, function () { fetched[t] = null; });
+    });
+    Promise.all(jobs).then(function () {
+      fetchDone = true;
+      /* If the hard cap dismissed the overlay before slow fetches
+       * landed, repaint the watchlist so the scores appear the
+       * moment their data does. */
+      if (finishedFlag) { try { renderWatchlist(true); } catch (e) {} }
+    }, function () { fetchDone = true; });
+
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function elapsed() { return Date.now() - T0; }
+    function setStage(i, cls) {
+      var el = document.getElementById('fr-stage-' + i);
+      if (el) el.className = 'fr-stage ' + cls;
+    }
+    /* Hold each stage on screen at least MIN_STAGE (readability),
+     * but never let the staging push past the hard cap. */
+    function stageGate(idx) {
+      var remain = MIN_STAGE * (idx + 1) - elapsed();
+      var cap = HARD - elapsed();
+      return wait(Math.max(0, Math.min(remain, cap)));
+    }
+    (async function () {
+      try {
+        setStage(0, 'on');
+        /* Stage 1's work is the fetches; give them room, but leave
+         * time for stages 2-3 inside the cap. */
+        while (!fetchDone && elapsed() < HARD - MIN_STAGE * 2) { await wait(120); }
+        await stageGate(0);
+        setStage(0, 'done');
+        setStage(1, 'on');
+        picks.forEach(function (t) {
+          var d = fetched[t];
+          if (d) { try { scoreStock(d); riskScore(d); } catch (e) {} }
+        });
+        await stageGate(1);
+        setStage(1, 'done');
+        setStage(2, 'on');
+        picks.forEach(function (t) {
+          var d = fetched[t];
+          if (d) { try { flagsFor(d); } catch (e) {} }
+        });
+        await stageGate(2);
+        setStage(2, 'done');
+        await wait(250);
+      } catch (e) {}
+      finish();
+    })();
+  }
+
+  var finishedFlag = false;
+  function finish() {
+    writeState({ stage: 'done', ts: Date.now() });
+    overlay.hidden = true;
+    running = false;
+    finishedFlag = true;
+    /* Delivery: land on the seeded Watchlist with scores visible
+     * (fetchStock warmed the scorecard cache the rows read). A
+     * 'market' start choice still lands on Market, watchlist
+     * seeded — every other choice delivers here. */
+    try {
+      if (startChoice() === 'market') switchTab('market');
+      else switchTab('watchlist');
+    } catch (e) {}
+    try { renderWatchlist(true); } catch (e) {}
+    fireDone();
+  }
+
+  try {
+    window.addEventListener('sr-quiz-finished', function (e) {
+      try {
+        if (!e || !e.detail || e.detail.mode !== 'auto') return;
+        var st = readState();
+        if (st && st.stage === 'done') return;
+        writeState({ stage: 'grid', ts: Date.now() });
+        showGrid();
+      } catch (err) {}
+    });
+  } catch (e) {}
+
+  /* Test hook (harness only; harmless in production). */
+  window.srFirstRunState = readState;
+})();
+
+/* ==================== Paid-launch trial gate =======================
+ * The Purpose paywall sequence from the onboarding plan (2026-11-28):
+ * outcome -> trial-as-fairness -> reminder promise -> how-it-works
+ * timeline (with the REAL charge date) -> price. Annual is the
+ * recommended default; monthly is the demoted alternative.
+ *
+ * There is NO Stripe account yet and billing does not exist: the
+ * "Start for $0.00" CTA records the trial intent — locally in
+ * sr_trial_v1 (LOCAL-ONLY, never synced) and, when signed in, on
+ * the Worker (POST /trial-start, keyed by the account id) — and
+ * ends at a "billing opens at launch" confirmation. Nothing is
+ * charged, ever, from this flow today.
+ *
+ * The whole gate sits behind the Worker-served launch flag
+ * (GET /launch-config -> {paidLaunch}, default OFF on any failure,
+ * cached 6h in sr_launchcfg_v1). With the flag OFF the sequence is
+ * reachable ONLY from Settings -> "Paid launch — preview the trial
+ * flow", clearly badged as a preview, and declining (or finishing)
+ * never blocks anything. With the flag ON it auto-shows once after
+ * the deep win (first saved projection), re-asks at Pro-locked
+ * surfaces after a decline, and a decline buys 7 quiet days.
+ * Trial-sheet views and starts are tallied as 'trialview' /
+ * 'trialstart' stats (non-preview opens only). */
+(function srTrialGate() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof localStorage === 'undefined') return;
+
+  var RELAY = 'https://stock-research-relay.supplessayings-6e6.workers.dev';
+  var TRIAL_KEY = 'sr_trial_v1';
+  var CFG_KEY = 'sr_launchcfg_v1';
+  var DAY = 24 * 3600 * 1000;
+  var overlay = document.getElementById('tg-overlay');
+  var body = document.getElementById('tg-body');
+  if (!overlay || !body) return;
+
+  var PLANS = {
+    base: { name: 'Base', monthly: 9.99, annual: 79.99,
+      blurb: 'Scores with the full math, Flags and cliff checks, the daily Top 10, the Projection Builder, watchlist + sync, and the Market tab.' },
+    pro: { name: 'Pro', monthly: 14.99, annual: 119.99,
+      blurb: 'Everything in Base, plus the SWOT Deep Dive, earnings-call summaries, and the full company picture \u2014 CEO, moat, competitors, market size.' }
+  };
+  var state = { screen: 0, plan: 'pro', cycle: 'annual', preview: false };
+  var launchOn = false;
+  var autoChecked = false;
+
+  function readTrial() { try { return lsGet(TRIAL_KEY, null); } catch (e) { return null; } }
+  function writeTrial(st) { try { lsSet(TRIAL_KEY, st); } catch (e) {} }
+  function hit(type) {
+    try {
+      fetch(RELAY + '/stats-hit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: type }), keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function fmtDate(ts) {
+    try { return new Date(ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
+    catch (e) { return ''; }
+  }
+  function money(v) { return '$' + v.toFixed(2); }
+  function chargeTs() { return Date.now() + 7 * DAY; }
+
+  /* The quiz's compounding curves, recomputed with its own formula
+   * and geometry (the quiz block is self-contained; this is the
+   * same visual restated, not a copy of its DOM). */
+  function fv(rate, t) { return 6000 * ((Math.pow(1 + rate, t) - 1) / rate); }
+  function curvePath(rate, yMax) {
+    var X0 = 6, X1 = 354, YTOP = 20, YBASE = 196, d = '';
+    for (var t = 0; t <= 40; t++) {
+      var x = X0 + (X1 - X0) * (t / 40);
+      var y = YBASE - (YBASE - YTOP) * (fv(rate, t) / yMax);
+      d += (t === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return d;
+  }
+  function chartSvg() {
+    var yMax = fv(0.20, 40);
+    return '<svg viewBox="0 0 360 220" role="img" aria-label="Chart of a $500 monthly investment compounding over 40 years" style="width:100%;height:auto;display:block">' +
+      '<path d="' + curvePath(0.10, yMax) + '" fill="none" stroke="var(--muted)" stroke-width="2.4"/>' +
+      '<path d="' + curvePath(0.15, yMax) + '" fill="none" stroke="var(--gold)" stroke-width="2.6"/>' +
+      '<path d="' + curvePath(0.20, yMax) + '" fill="none" stroke="var(--neon-up)" stroke-width="2.4"/></svg>' +
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 2px 6px">' +
+      '<span>10%/yr \u2192 $2.66M</span><span style="color:var(--gold-deep);font-weight:700">15%/yr \u2192 $10.67M</span><span>20%/yr \u2192 $44.06M</span></div>';
+  }
+
+  function head(kicker, closeable) {
+    return '<div style="display:flex;align-items:flex-start;justify-content:space-between">' +
+      '<div class="fr-kicker">' + kicker + '</div>' +
+      (closeable ? '<button type="button" class="ob-skip" data-tg="close" aria-label="Not now">\u2715</button>' : '') + '</div>' +
+      (state.preview ? '<div class="tg-preview">Preview \u2014 the paid launch isn\u2019t live yet. Nothing here charges or blocks the app.</div>' : '');
+  }
+  function foot(label) {
+    return '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" data-tg="next">' + label + '</button></div>';
+  }
+
+  function render() {
+    var h = '';
+    var wlCount = 0;
+    try { wlCount = getWatchlist().length; } catch (e) {}
+    if (state.screen === 0) {
+      h = head('Why Mispriced', true) +
+        '<h2 class="fr-h">The gap is the whole game.</h2>' +
+        '<div class="tg-chart-card">' + chartSvg() + '</div>' +
+        '<p class="fr-sub">Same $500 a month, same 40 years. The only difference is knowing what to buy \u2014 and what not to buy. That\u2019s the check Mispriced runs on every stock.' +
+        (wlCount ? ' Your ' + wlCount + ' stocks are already scored and waiting in your watchlist.' : '') + '</p>' +
+        foot('Continue');
+    } else if (state.screen === 1) {
+      h = head('Your free trial', true) +
+        '<div class="tg-big">\u2728</div>' +
+        '<h2 class="fr-h tg-center">7 days free so everyone can try Mispriced.</h2>' +
+        '<p class="fr-sub tg-center">Full access from minute one \u2014 every score, scan and projection. No card today.</p>' +
+        foot('Continue');
+    } else if (state.screen === 2) {
+      h = head('No surprises', true) +
+        '<div class="tg-big"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="var(--gold-deep)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div>' +
+        '<h2 class="fr-h tg-center">We\u2019ll email you before your trial ends.</h2>' +
+        '<p class="fr-sub tg-center">On day 5 \u2014 two days before anything is due \u2014 so a charge never sneaks up on you.</p>' +
+        foot('Continue');
+    } else if (state.screen === 3) {
+      var cd = fmtDate(chargeTs());
+      h = head('How it works', true) +
+        '<h2 class="fr-h">Understand how your 7 days free works</h2>' +
+        '<div class="tg-tl">' +
+        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><div class="tg-tl-t">Today \u2014 your trial starts</div><div class="tg-tl-d">Full access unlocks: every score, scan, projection and Pro analysis.</div></div></div>' +
+        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div><div><div class="tg-tl-t">Day 5 \u2014 a reminder lands</div><div class="tg-tl-d">We\u2019ll email you before your trial ends.</div></div></div>' +
+        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><div><div class="tg-tl-t">' + esc(cd) + ' \u2014 first charge</div><div class="tg-tl-d">You\u2019ll be charged on ' + esc(cd) + ' unless you cancel anytime before.</div></div></div>' +
+        '</div>' +
+        foot('Continue');
+    } else if (state.screen === 4) {
+      var annual = state.cycle === 'annual';
+      var cards = '';
+      ['pro', 'base'].forEach(function (k) {
+        var p = PLANS[k];
+        var price = annual ? p.annual : p.monthly;
+        cards += '<button type="button" class="tg-plan' + (state.plan === k ? ' sel' : '') + '" data-plan="' + k + '">' +
+          (k === 'pro' ? '<span class="tg-badge">RECOMMENDED</span>' : '') +
+          '<span class="tg-plan-top"><span class="tg-plan-name">' + p.name + '</span>' +
+          '<span class="tg-plan-price">' + money(price) + '<span>/' + (annual ? 'yr' : 'mo') + '</span></span></span>' +
+          '<span class="tg-plan-d">' + p.blurb + '</span>' +
+          (annual ? '<span class="tg-plan-d" style="display:block;margin-top:4px">2 months free vs monthly \u00b7 about ' + money(price / 12) + '/mo</span>' : '') +
+          '</button>';
+      });
+      var sel = PLANS[state.plan];
+      var selPrice = annual ? sel.annual : sel.monthly;
+      h = head('Pick your plan', true) +
+        '<h2 class="fr-h">Start free. Founding prices, locked for life.</h2>' +
+        '<div class="tg-plans">' + cards + '</div>' +
+        '<button type="button" class="tg-cycle-link" data-tg="cycle">' + (annual ? 'Or pay monthly instead' : 'Or save with annual \u2014 2 months free') + '</button>' +
+        '<p class="tg-due">\u2713 No payment due now</p>' +
+        '<button type="button" class="btn-gold fr-continue" data-tg="start">Start for $0.00</button>' +
+        '<button type="button" class="fr-skip" data-tg="close">Not now</button>' +
+        '<p class="tg-fine">7 days free, then ' + money(selPrice) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>';
+    } else {
+      var st = readTrial() || {};
+      var pn = PLANS[st.plan] ? PLANS[st.plan].name : 'Pro';
+      h = head('You\u2019re in', false) +
+        '<div class="tg-big">\u2713</div>' +
+        '<h2 class="fr-h tg-center">Your 7-day ' + esc(pn) + ' trial is recorded.</h2>' +
+        '<p class="fr-sub tg-center">Billing opens at launch \u2014 no card is needed today and nothing will be charged until then. Everything you\u2019ve built stays saved either way.</p>' +
+        '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" data-tg="done">Start using Mispriced</button></div>';
+    }
+    body.innerHTML = h;
+    bind();
+  }
+
+  function bind() {
+    body.querySelectorAll('[data-tg]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = b.getAttribute('data-tg');
+        if (a === 'next') { state.screen = Math.min(4, state.screen + 1); render(); }
+        else if (a === 'close') decline();
+        else if (a === 'cycle') { state.cycle = state.cycle === 'annual' ? 'monthly' : 'annual'; render(); }
+        else if (a === 'start') startTrial();
+        else if (a === 'done') closeGate();
+      });
+    });
+    body.querySelectorAll('[data-plan]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.plan = b.getAttribute('data-plan');
+        render();
+      });
+    });
+  }
+
+  function openGate(preview) {
+    state = { screen: 0, plan: 'pro', cycle: 'annual', preview: !!preview };
+    overlay.hidden = false;
+    render();
+    if (!preview) hit('trialview');
+  }
+  function closeGate() { overlay.hidden = true; }
+  function decline() {
+    if (!state.preview) {
+      var st = readTrial() || {};
+      if (!st.start) { st.declinedAt = Date.now(); writeTrial(st); }
+    }
+    closeGate();
+  }
+
+  function startTrial() {
+    var now = Date.now();
+    var plan = PLANS[state.plan];
+    var rec = {
+      plan: state.plan, cycle: state.cycle,
+      price: state.cycle === 'annual' ? plan.annual : plan.monthly,
+      start: now, chargeDate: now + 7 * DAY
+    };
+    if (state.preview) rec.preview = true;
+    writeTrial(rec);
+    if (!state.preview) {
+      hit('trialstart');
+      try {
+        var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+        if (uid) {
+          fetch(RELAY + '/trial-start', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: uid, plan: state.plan, cycle: state.cycle })
+          }).catch(function () {});
+        }
+      } catch (e) {}
+    }
+    state.screen = 5;
+    render();
+  }
+
+  function gateBlocked() {
+    var st = readTrial();
+    if (st && st.start && !st.preview) return true;      // trial already recorded
+    if (st && st.declinedAt && (Date.now() - st.declinedAt) < 7 * DAY) return true;
+    return false;
+  }
+
+  /* Auto-show (flag ON only): once, after the deep win — the first
+   * saved projection. The projections write is observed passively,
+   * the same pattern as the first-save account prompt. */
+  function maybeAutoShow() {
+    if (autoChecked || !launchOn) return;
+    if (gateBlocked()) return;
+    var hasProj = false;
+    try {
+      var proj = lsGet('sr_projections_v1', {});
+      for (var k in proj) { hasProj = true; break; }
+    } catch (e) {}
+    if (!hasProj) return;
+    autoChecked = true;
+    setTimeout(function () {
+      try {
+        /* Never land on top of the first-run spotlight tour. */
+        if (document.getElementById('tour-layer')) {
+          setTimeout(function () {
+            try { if (overlay.hidden && !document.getElementById('tour-layer')) openGate(false); } catch (e) {}
+          }, 5000);
+          return;
+        }
+        if (overlay.hidden) openGate(false);
+      } catch (e) {}
+    }, 1200);
+  }
+  try {
+    var origSI = Storage.prototype.setItem;
+    if (!origSI.__srTrialGate) {
+      var wrappedSI = function (k, v) {
+        var out = origSI.apply(this, arguments);
+        try {
+          if (this === localStorage && k === 'sr_projections_v1') {
+            setTimeout(function () { try { maybeAutoShow(); } catch (e) {} }, 800);
+          }
+        } catch (e) {}
+        return out;
+      };
+      wrappedSI.__srTrialGate = true;
+      Storage.prototype.setItem = wrappedSI;
+    }
+  } catch (e) {}
+
+  /* After a decline's quiet period, Pro-locked surfaces re-ask
+   * (flag ON only) instead of opening the Pro sheet. */
+  try {
+    document.addEventListener('click', function (e) {
+      try {
+        if (!launchOn || !overlay.hidden) return;
+        if (gateBlocked()) return;
+        if (e.target && e.target.closest && e.target.closest('.pro-unlock')) {
+          e.preventDefault();
+          e.stopPropagation();
+          openGate(false);
+        }
+      } catch (err) {}
+    }, true);
+  } catch (e) {}
+
+  /* Launch flag: Worker-served, default OFF on any failure. */
+  function loadConfig() {
+    try {
+      var c = lsGet(CFG_KEY, null);
+      if (c && (Date.now() - (c.ts || 0)) < 6 * 3600 * 1000) {
+        launchOn = !!c.paidLaunch;
+        maybeAutoShow();
+        return;
+      }
+    } catch (e) {}
+    try {
+      fetch(RELAY + '/launch-config')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          launchOn = !!(j && j.paidLaunch);
+          try { lsSet(CFG_KEY, { paidLaunch: launchOn, ts: Date.now() }); } catch (e) {}
+          maybeAutoShow();
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+  try {
+    var btn = document.getElementById('menu-trial');
+    if (btn) btn.addEventListener('click', function () { openGate(true); });
+  } catch (e) {}
+  loadConfig();
+
+  /* Test hooks (harness only; harmless in production). */
+  window.srTrialGate = {
+    open: openGate,
+    isLaunchOn: function () { return launchOn; },
+    readTrial: readTrial
+  };
+})();
+
+/* ==================== Spotlight tour ====================
+ * A Simply Wall St-style guided tour (Justin's spec, 2026-11-28),
+ * replacing the old contextual-tips walkthrough wholesale. Rules:
+ *  - FIRST OPEN ONLY: armed when a first-run quiz finishes in
+ *    'auto' mode (the same arming the old walkthrough used), and
+ *    started when the first-run flow delivers (quiz -> start
+ *    choice -> pick grid -> building -> landing -> tour). A user
+ *    whose app was killed mid-flow gets it on their next open
+ *    instead — armed and not done is the whole trigger.
+ *  - NEVER RETROACTIVE: profiles already onboarded before this
+ *    build never arm (no auto quiz finish will ever fire for
+ *    them), so existing users — Justin included — never see it.
+ *  - STATIC: each step holds until Next. No auto-advance, no
+ *    timers, no contextual triggers, no poller. The spotlight is
+ *    recomputed only on step change and on window resize.
+ *  - SPOTLIGHT: four dim rects leave a cutout over the target,
+ *    which keeps full brightness under a 3px gold (#F8C73D) ring
+ *    whose corner radius follows the element's own. The layer
+ *    captures every tap outside the card, so nothing underneath
+ *    can be poked mid-tour.
+ *  - SKIPPABLE: "Skip tour" and the card's × both end the tour
+ *    immediately and set the done flag. Finishing sets it too.
+ *    After that it never shows again (Settings -> App tour is the
+ *    only way back, as a deliberate replay).
+ *  - FIXED SEQUENCE over the populated app, targets dropped when
+ *    they genuinely don't exist (empty watchlist drops the rows
+ *    and verdict steps; the counter adjusts):
+ *      1. Daily Top 10 scan card (Watchlist)
+ *      2. Watchlist rows — your stocks with their scores
+ *      3. Search field (Research)
+ *      4. A picked stock's Value/Safety verdict (Research) — the
+ *         app's own runSearch opens it; the step waits, capped,
+ *         for the verdict to render and drops if it never does
+ *      5. The bottom nav (card moves to the top for this one)
+ * State is one LOCAL-ONLY key, sr_tour_v1 ({armed, done, ts}) —
+ * never synced (kept out of SR_SYNC_DEFS). */
+(function srTour() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof localStorage === 'undefined') return;
+
+  var KEY = 'sr_tour_v1';
+  var layer = null, ringEl = null, cardEl = null, dims = [];
+  var steps = [], idx = -1, active = false, navToken = 0;
+
+  function read() { try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  function write(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   /* Arm ONLY on a genuine first-run quiz finish. */
   try {
     window.addEventListener('sr-quiz-finished', function (e) {
       try {
         if (!e || !e.detail || e.detail.mode !== 'auto') return;
-        if (!read()) armFresh();
+        var st = read();
+        if (!st || !st.done) write({ armed: 1, done: 0 });
       } catch (err) {}
     });
   } catch (e) {}
 
-  /* Called (guarded) at the end of renderScorecard: a completed
-   * lookup retires the search tip forever, and the render latches
-   * the scores tip — plus the flags tip when this scorecard
-   * actually rendered a Flags block. */
-  window.srWalkNote = function (what) {
-    try {
-      if (what !== 'scorecard') return;
-      latched.scores = true;
-      if (document.querySelector('#score-result .flag-list')) latched.flags = true;
-      var st = read();
-      if (st && st.armed && !st.seen.search) {
-        st.seen.search = 1;
-        write(st);
-        if (current === 'search') hide();
-      }
-      poke();
-    } catch (e) {}
-  };
+  /* Start when the first-run flow delivers. */
+  try {
+    window.addEventListener('sr-firstrun-done', function () {
+      setTimeout(function () { try { maybeStart(); } catch (e) {} }, 700);
+    });
+  } catch (e) {}
+  /* Killed mid-flow last session? Armed + not done starts it now. */
+  try {
+    setTimeout(function () { try { maybeStart(); } catch (e) {} }, 1200);
+  } catch (e) {}
 
-  function blocked() {
-    try {
-      if (document.hidden) return true;
-      var ob = document.getElementById('ob-overlay');
-      if (ob && !ob.hidden) return true;
-      if (document.querySelector('.pf-sheet-bg:not([hidden])')) return true;
-      var qm = document.getElementById('qm-overlay');
-      if (qm && !qm.hidden) return true;
-      var ho = document.getElementById('holders-overlay');
-      if (ho && !ho.hidden) return true;
-      if (document.querySelector('.ov-panel.open')) return true;
-      return false;
-    } catch (e) { return true; }
+  function maybeStart() {
+    if (active) return;
+    var st = read();
+    if (!st || !st.armed || st.done) return;
+    /* Not while the quiz or the first-run flow is still up. */
+    var ob = document.getElementById('ob-overlay');
+    if (ob && !ob.hidden) return;
+    var fr = document.getElementById('fr-overlay');
+    if (fr && !fr.hidden) return;
+    start(false);
   }
 
-  function activeTab() {
-    var t = document.querySelector('.tab.active');
-    return t ? t.id : '';
+  function watchlistTickers() {
+    try { return getWatchlist().map(function (x) { return x.ticker; }); }
+    catch (e) { return []; }
   }
 
-  function anchorFor(key) {
-    try {
-      if (key === 'search') return document.getElementById('search-input');
-      if (key === 'scores') return document.querySelector('#score-result .verdict');
-      if (key === 'flags') return document.querySelector('#score-result .flag-list');
-      if (key === 'top10') return document.querySelector('#scan-card .scan-card');
-    } catch (e) {}
-    return null;
-  }
-
-  function onScreen(el) {
-    if (!el) return false;
-    try {
-      var r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
-    } catch (e) { return false; }
-  }
-
-  function eligible(key, st) {
-    if (!st || st.seen[key]) return false;
-    if (key === 'search') return activeTab() === 'tab-scorecard' && onScreen(anchorFor('search'));
-    if (key === 'scores') return latched.scores && activeTab() === 'tab-scorecard' && onScreen(anchorFor('scores'));
-    if (key === 'flags') return latched.flags && activeTab() === 'tab-scorecard' && onScreen(anchorFor('flags'));
-    if (key === 'top10') return activeTab() === 'tab-watchlist' && onScreen(anchorFor('top10'));
-    return false;
-  }
-
-  function place() {
-    if (!cardEl || !anchorEl) return;
-    var r = anchorEl.getBoundingClientRect();
-    var cw = Math.min(300, window.innerWidth - 16);
-    cardEl.style.width = cw + 'px';
-    var ch = cardEl.offsetHeight || 110;
-    var left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
-    var top = r.bottom + 8;
-    if (current === 'search') {
-      var ac = document.querySelector('.ac-list');
-      if (ac) { var ar = ac.getBoundingClientRect(); if (ar.height > 0) top = Math.max(top, ar.bottom + 8); }
+  function buildSteps() {
+    var out = [];
+    var wl = watchlistTickers();
+    if (document.querySelector('#scan-card .scan-card')) {
+      out.push({
+        id: 'top10', tab: 'watchlist',
+        anchor: function () { return document.querySelector('#scan-card .scan-card'); },
+        title: 'Your daily Top 10',
+        body: 'This card ranks the whole market every day \u2014 the Top 10 value-and-safety picks, refreshed each morning.'
+      });
     }
-    if (top + ch > window.innerHeight - 8) top = r.top - ch - 8;
-    var minTop = 8;
-    var tb = document.querySelector('.topbar');
-    if (tb) minTop = Math.max(8, Math.round(tb.getBoundingClientRect().bottom) + 10);
-    if (top < minTop) top = minTop;
-    cardEl.style.left = left + 'px';
-    cardEl.style.top = top + 'px';
-    placeScrim();
+    if (wl.length) {
+      out.push({
+        id: 'rows', tab: 'watchlist',
+        anchor: function () { return document.querySelector('#wl-list .wl-row') || document.getElementById('wl-list'); },
+        title: 'Your stocks, scored',
+        body: 'Every stock you follow carries two scores: Value for cheapness and Safety for risk \u2014 higher is safer. Tap a row for the full check.'
+      });
+    }
+    out.push({
+      id: 'search', tab: 'scorecard',
+      anchor: function () { return document.getElementById('search-input') || document.getElementById('search-form'); },
+      title: 'Start with any stock',
+      body: 'Type any ticker or company name and Mispriced runs the full check \u2014 scores, warnings, and what it could be worth.'
+    });
+    if (wl.length) {
+      out.push({
+        id: 'verdict', tab: 'scorecard', ticker: wl[0],
+        anchor: function () { return document.querySelector('#score-result .verdict'); },
+        title: 'Two scores, all the math',
+        body: 'Value says how cheap it is; Safety says how risky \u2014 higher is safer. Tap either score to see exactly how it was calculated.'
+      });
+    }
+    out.push({
+      id: 'nav', tab: null, cardTop: true,
+      anchor: function () { return document.querySelector('.tabbar'); },
+      title: 'Everything within reach',
+      body: 'Research, Tools, Watchlist, Market and Profile \u2014 that\u2019s the whole app, right here.'
+    });
+    return out;
   }
 
-  function hide() {
-    if (cardEl && cardEl.parentNode) cardEl.parentNode.removeChild(cardEl);
-    if (scrimEl && scrimEl.parentNode) scrimEl.parentNode.removeChild(scrimEl);
-    scrimEl = null;
-    if (anchorEl) { try { anchorEl.classList.remove('walk-anchor'); } catch (e) {} }
-    cardEl = null; anchorEl = null; current = null;
-  }
-
-  function dismiss(key) {
-    var st = read();
-    if (st && st.armed) { st.seen[key] = 1; write(st); }
-    hide();
-    poke();
-  }
-
-  function show(key) {
-    var a = anchorFor(key);
-    if (!a) return;
-    hide();
-    current = key;
-    anchorEl = a;
-    buildScrim();
+  function buildLayer() {
+    layer = document.createElement('div');
+    layer.className = 'tour-layer';
+    layer.id = 'tour-layer';
+    dims = [];
+    for (var i = 0; i < 4; i++) {
+      var d = document.createElement('div');
+      d.className = 'tour-dim';
+      layer.appendChild(d);
+      dims.push(d);
+    }
+    ringEl = document.createElement('div');
+    ringEl.className = 'tour-ring';
+    layer.appendChild(ringEl);
     cardEl = document.createElement('div');
-    cardEl.className = 'walk-tip';
-    cardEl.setAttribute('role', 'note');
-    cardEl.innerHTML = '<p class="walk-copy"></p>' +
-      '<p class="walk-hint">This clears when you try it.</p>';
-    cardEl.querySelector('.walk-copy').textContent = COPIES[key];
-    document.body.appendChild(cardEl);
-    try { a.classList.add('walk-anchor'); } catch (e) {}
-    place();
+    cardEl.className = 'tour-card';
+    cardEl.setAttribute('role', 'dialog');
+    cardEl.setAttribute('aria-modal', 'true');
+    cardEl.setAttribute('aria-label', 'App tour');
+    cardEl.innerHTML =
+      '<button type="button" class="tour-x" aria-label="Skip tour">\u2715</button>' +
+      '<div class="tour-title"></div>' +
+      '<p class="tour-body"></p>' +
+      '<div class="tour-foot">' +
+      '<button type="button" class="tour-skip">Skip tour</button>' +
+      '<span class="tour-count"></span>' +
+      '<button type="button" class="tour-next btn-gold">Next</button>' +
+      '</div>';
+    layer.appendChild(cardEl);
+    cardEl.querySelector('.tour-x').addEventListener('click', end);
+    cardEl.querySelector('.tour-skip').addEventListener('click', end);
+    cardEl.querySelector('.tour-next').addEventListener('click', next);
+    document.body.appendChild(layer);
   }
 
-  function poke() {
-    var st = read();
-    if (!st || !st.armed) { if (cardEl) hide(); return; }
-    if (blocked()) { if (cardEl) hide(); return; }
-    if (current) {
-      /* The anchor may have been re-rendered (scorecard innerHTML)
-       * or scrolled away: re-anchor, reposition, or stand down —
-       * an unseen tip simply waits for its moment to come back. */
-      var a = anchorFor(current);
-      if (!a || !onScreen(a)) { hide(); return; }
-      if (a !== anchorEl) {
-        if (anchorEl) { try { anchorEl.classList.remove('walk-anchor'); } catch (e) {} }
-        anchorEl = a;
-        try { a.classList.add('walk-anchor'); } catch (e) {}
+  function teardown() {
+    if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
+    layer = null; ringEl = null; cardEl = null; dims = [];
+    active = false; idx = -1; steps = [];
+  }
+
+  function end() {
+    var st = read() || {};
+    st.done = 1; st.ts = Date.now();
+    write(st);
+    navToken++;
+    teardown();
+  }
+
+  function place(step, el) {
+    var r = el.getBoundingClientRect();
+    var pad = 5;
+    var top = Math.max(0, r.top - pad), left = Math.max(0, r.left - pad);
+    var right = Math.min(window.innerWidth, r.right + pad), bottom = Math.min(window.innerHeight, r.bottom + pad);
+    var W = window.innerWidth, H = window.innerHeight;
+    dims[0].style.cssText = 'top:0;left:0;width:' + W + 'px;height:' + top + 'px';
+    dims[1].style.cssText = 'top:' + bottom + 'px;left:0;width:' + W + 'px;height:' + Math.max(0, H - bottom) + 'px';
+    dims[2].style.cssText = 'top:' + top + 'px;left:0;width:' + left + 'px;height:' + Math.max(0, bottom - top) + 'px';
+    dims[3].style.cssText = 'top:' + top + 'px;left:' + right + 'px;width:' + Math.max(0, W - right) + 'px;height:' + Math.max(0, bottom - top) + 'px';
+    ringEl.style.cssText = 'top:' + top + 'px;left:' + left + 'px;width:' + (right - left) + 'px;height:' + (bottom - top) + 'px';
+    try {
+      var br = window.getComputedStyle(el).borderRadius;
+      if (br) ringEl.style.borderRadius = br;
+    } catch (e) {}
+  }
+
+  function paintCard(step, loading) {
+    cardEl.querySelector('.tour-title').textContent = loading ? 'One moment\u2026' : step.title;
+    cardEl.querySelector('.tour-body').textContent = loading
+      ? 'Pulling up ' + step.ticker + '\u2019s scorecard\u2026'
+      : step.body;
+    cardEl.querySelector('.tour-count').textContent = (idx + 1) + '/' + steps.length;
+    var nx = cardEl.querySelector('.tour-next');
+    nx.textContent = idx === steps.length - 1 ? 'Done' : 'Next';
+    nx.disabled = !!loading;
+    cardEl.classList.toggle('top', !!step.cardTop);
+  }
+
+  async function showStep(i) {
+    var my = ++navToken;
+    idx = i;
+    var step = steps[i];
+    if (!step) { end(); return; }
+    if (step.tab) {
+      try { switchTab(step.tab); } catch (e) {}
+    }
+    if (step.id === 'verdict') {
+      paintCard(step, true);
+      var have = document.querySelector('#score-result .verdict');
+      if (!have) {
+        try {
+          var inp = document.getElementById('search-input');
+          if (inp) inp.value = step.ticker;
+          runSearch(step.ticker);
+        } catch (e) {}
+        var t0 = Date.now();
+        while (Date.now() - t0 < 30000) {
+          if (my !== navToken || !active) return;
+          if (document.querySelector('#score-result .verdict')) break;
+          await wait(300);
+        }
       }
-      place();
+      if (my !== navToken || !active) return;
+      if (!document.querySelector('#score-result .verdict')) {
+        /* The scorecard never rendered — drop the step and move
+         * on; the counter adjusts with the shorter sequence. */
+        steps.splice(i, 1);
+        if (i >= steps.length) { end(); return; }
+        showStep(i);
+        return;
+      }
+    }
+    var el = step.anchor();
+    if (!el) {
+      steps.splice(i, 1);
+      if (i >= steps.length) { end(); return; }
+      showStep(i);
       return;
     }
-    for (var i = 0; i < ORDER.length; i++) {
-      if (eligible(ORDER[i], st)) { show(ORDER[i]); return; }
+    try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {
+      try { el.scrollIntoView(); } catch (e2) {}
     }
+    await wait(120);
+    if (my !== navToken || !active) return;
+    el = step.anchor() || el;
+    place(step, el);
+    paintCard(step, false);
   }
 
-  /* Completion: a tip clears ONLY by doing what it points at.
-   * The search tip retires through srWalkNote when a scorecard
-   * renders; the others complete on a tap on the pointed-at
-   * thing itself (the tap still does its normal job — this
-   * listener only observes). Taps anywhere else land on the
-   * scrim and are swallowed there. */
+  function next() {
+    if (idx < 0) return;
+    if (idx >= steps.length - 1) { end(); return; }
+    showStep(idx + 1);
+  }
+
+  function start(replay) {
+    if (active) return;
+    steps = buildSteps();
+    if (!steps.length) return;
+    active = true;
+    buildLayer();
+    showStep(0);
+  }
+
+  /* Recompute the spotlight on resize only (spec: step change and
+   * resize — no poller, no scroll tracking). */
   try {
-    document.addEventListener('click', function (e) {
+    window.addEventListener('resize', function () {
       try {
-        if (!current || !anchorEl || !e.target || !e.target.closest) return;
-        if (current === 'scores') {
-          if (e.target.closest('#score-result .verdict')) dismiss('scores');
-        } else if (current === 'flags') {
-          if (anchorEl.contains(e.target)) dismiss('flags');
-        } else if (current === 'top10') {
-          var row = e.target.closest('[data-scan-research]');
-          if (row && anchorEl.contains(row)) dismiss('top10');
-        }
-      } catch (err) {}
+        if (!active || idx < 0) return;
+        var step = steps[idx];
+        var el = step && step.anchor();
+        if (el) place(step, el);
+      } catch (e) {}
     });
   } catch (e) {}
 
-  try { setInterval(function () { try { poke(); } catch (e) {} }, 600); } catch (e) {}
-
-  /* Scrolling moves the anchor every frame, so placement follows
-   * on rAF-throttled scroll/resize events, not just the poller.
-   * If the anchor scrolls out of view the tip stands down at
-   * once (unseen -- it returns when the anchor does). */
-  var placeQueued = false;
-  function placeSoon() {
-    if (!current || placeQueued) return;
-    placeQueued = true;
-    try {
-      requestAnimationFrame(function () {
-        placeQueued = false;
-        try {
-          if (!current) return;
-          var a = anchorFor(current);
-          if (!a || !onScreen(a)) { hide(); return; }
-          if (a !== anchorEl) {
-            if (anchorEl) { try { anchorEl.classList.remove('walk-anchor'); } catch (e) {} }
-            anchorEl = a;
-            try { a.classList.add('walk-anchor'); } catch (e) {}
-          }
-          place();
-        } catch (err) {}
-      });
-    } catch (e) { placeQueued = false; }
-  }
+  /* Manual replay: Settings -> App tour. Re-runs the real tour on
+   * whatever state the app is in; finishing/skip re-sets the done
+   * flag (it is already set for anyone who has seen it). */
   try {
-    document.addEventListener('scroll', placeSoon, true);
-    window.addEventListener('resize', placeSoon);
+    var btn = document.getElementById('menu-walk');
+    if (btn) btn.addEventListener('click', function () { start(true); });
   } catch (e) {}
 
-  /* Manual preview: Settings -> Learn -> Walkthrough. Re-arms and
-   * restarts from Tip 1 (seen flags reset — the preview re-runs the
-   * real walkthrough), landing on Research where Tip 1 lives. */
-  try {
-    var walkBtn = document.getElementById('menu-walk');
-    if (walkBtn) walkBtn.addEventListener('click', function () {
-      armFresh();
-      latched.scores = false;
-      latched.flags = false;
-      hide();
-      try { if (typeof switchTab === 'function') switchTab('scorecard'); } catch (e) {}
-      poke();
-    });
-  } catch (e) {}
+  /* Test hook (harness only; harmless in production). */
+  window.srTourState = function () {
+    return { active: active, idx: idx, count: steps.length, stored: read() };
+  };
 })();
 
 /* Node export for offline pipeline tests (ignored in the browser). */
