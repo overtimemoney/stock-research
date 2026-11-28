@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128170838';
+var APP_BUILD = 'stock-research-20261128193032';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -14371,6 +14371,164 @@ if (typeof document !== 'undefined' && document.getElementById) {
   }
 })();
 
+/* ==================== Get started welcome page ====================
+ * The first screen of the first-run sequence (2026-11-28, Justin's
+ * ask — the splash-style front door Duolingo / Purpose / Spotify
+ * open with). srOnboarding consults this module on a device's very
+ * first open (sr_onboard_v1 absent): instead of opening the quiz
+ * directly it calls gate(), and the quiz opens only when the user
+ * taps "Get started". Returning users and Settings replays never
+ * pass through here.
+ *
+ * "I already have an account" detours to the EXISTING Cloud sync
+ * sign-in (Settings -> Cloud sync panel, the #sync-section form —
+ * reused, not rebuilt), with a floating Back chip that returns to
+ * this page. If sign-in completes during the detour, onboarding is
+ * complete: the flag is set, the quiz / pick grid / building moment
+ * / tour never run (they all key off the quiz finishing, which
+ * never happens), and the user lands per the returning-user rules —
+ * their synced data is the point of signing in.
+ *
+ * The page holds the shared scroll lock (window.srScrollLock) like
+ * every other onboarding surface. State for tests: srWelcomeState. */
+(function srWelcome() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof localStorage === 'undefined') return;
+  var FLAG = 'sr_onboard_v1';
+  var overlay = document.getElementById('gs-overlay');
+  var startBtn = document.getElementById('gs-start');
+  var signinBtn = document.getElementById('gs-signin');
+  var backBtn = document.getElementById('gs-back');
+  if (!overlay || !startBtn) return;
+
+  var proceedFn = null;
+  var scrollHeld = false;
+  var lockPending = false;
+  var detour = false;
+  var completed = false;
+  var pollTimer = null;
+
+  function holdScroll() {
+    if (scrollHeld) return;
+    if (window.srScrollLock && typeof window.srScrollLock.lock === 'function') {
+      scrollHeld = true;
+      try { window.srScrollLock.lock(); } catch (e) { scrollHeld = false; }
+      return;
+    }
+    /* srScrollLock is defined LATER in this file than srWelcome,
+     * and gate() runs during the same script pass — on the very
+     * first open the lock module does not exist yet at call time.
+     * Retry briefly; the definition lands milliseconds later. */
+    if (lockPending) return;
+    lockPending = true;
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (scrollHeld || overlay.hidden || tries > 100) { clearInterval(iv); lockPending = false; return; }
+      if (window.srScrollLock && typeof window.srScrollLock.lock === 'function') {
+        clearInterval(iv);
+        lockPending = false;
+        holdScroll();
+      }
+    }, 50);
+  }
+  function releaseScroll() {
+    if (!scrollHeld) return;
+    scrollHeld = false;
+    try { window.srScrollLock.unlock(); } catch (e) {}
+  }
+  function show() {
+    overlay.hidden = false;
+    holdScroll();
+  }
+  function hide() {
+    overlay.hidden = true;
+    releaseScroll();
+  }
+  function signedIn() {
+    try {
+      if (typeof window.srSyncUserId === 'function' && window.srSyncUserId()) return true;
+    } catch (e) {}
+    try {
+      var inn = document.getElementById('sync-signed-in');
+      if (inn && !inn.hidden) return true;
+    } catch (e) {}
+    return false;
+  }
+  function stopPoll() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+  /* Sign-in finished during the detour: onboarding counts as done.
+   * Mirror initApp's returning-user landing — the entry counter is
+   * seeded the way initApp seeds a pre-counter device (2), so the
+   * next open increments past the grace window, and this session
+   * lands on the Watchlist, where the synced data shows up. */
+  function completeFromSignIn() {
+    stopPoll();
+    detour = false;
+    completed = true;
+    if (backBtn) backBtn.hidden = true;
+    try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+    try { if (localStorage.getItem('sr_entries_v1') === null) localStorage.setItem('sr_entries_v1', '2'); } catch (e) {}
+    try { if (typeof switchTab === 'function') switchTab('watchlist'); } catch (e) {}
+  }
+  function startPoll() {
+    stopPoll();
+    pollTimer = setInterval(function () {
+      if (!detour) { stopPoll(); return; }
+      if (signedIn()) completeFromSignIn();
+    }, 700);
+  }
+  function openSignIn() {
+    hide();
+    detour = true;
+    if (backBtn) backBtn.hidden = false;
+    try { if (typeof switchTab === 'function') switchTab('settings'); } catch (e) {}
+    try { if (typeof window.setOpenPanel === 'function') window.setOpenPanel('panel-sync'); } catch (e) {}
+    /* Scroll + focus land on a tick, once the Settings tab and its
+     * panel are laid out (same pattern as the account prompt). */
+    setTimeout(function () {
+      try {
+        var sec = document.getElementById('sync-section');
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (e) {}
+      setTimeout(function () {
+        try {
+          var em = document.getElementById('sync-email');
+          if (em) em.focus();
+        } catch (e) {}
+      }, 400);
+    }, 80);
+    startPoll();
+  }
+  function backToWelcome() {
+    stopPoll();
+    detour = false;
+    if (backBtn) backBtn.hidden = true;
+    show();
+  }
+
+  startBtn.addEventListener('click', function () {
+    var fn = proceedFn;
+    proceedFn = null; /* one-shot: a double tap can't open the quiz twice */
+    hide();
+    if (fn) { try { fn(); } catch (e) {} }
+  });
+  if (signinBtn) signinBtn.addEventListener('click', openSignIn);
+  if (backBtn) backBtn.addEventListener('click', backToWelcome);
+
+  window.srWelcome = {
+    /* Called by srOnboarding on the very first open only. */
+    gate: function (proceed) {
+      proceedFn = (typeof proceed === 'function') ? proceed : null;
+      show();
+    }
+  };
+  window.srWelcomeState = function () {
+    return { up: !overlay.hidden, detour: detour, completed: completed };
+  };
+})();
+
 /* ==================== Onboarding: The 5% Quiz ====================
  * First-launch overlay (markup: #ob-overlay in index.html). Shown ONCE
  * per device: the localStorage flag sr_onboard_v1 is LOCAL-ONLY — it is
@@ -14678,7 +14836,20 @@ if (typeof document !== 'undefined' && document.getElementById) {
 
     var seen = false;
     try { seen = !!localStorage.getItem(FLAG); } catch (e) { seen = true; }
-    if (!seen) openQuiz('auto');
+    if (!seen) {
+      /* Very first open: the Get started welcome page (srWelcome,
+       * above) fronts the quiz. It calls back into openQuiz('auto')
+       * on "Get started" — so the q1 screen tally fires when Q1
+       * actually displays, exactly as before — or completes
+       * onboarding itself if the user signs in with an existing
+       * account. Fallback keeps the old behavior if the welcome
+       * module failed to load for any reason. */
+      if (window.srWelcome && typeof window.srWelcome.gate === 'function') {
+        window.srWelcome.gate(function () { openQuiz('auto'); });
+      } else {
+        openQuiz('auto');
+      }
+    }
   } catch (e) {}
 })();
 

@@ -689,6 +689,32 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
   <button data-tab="portfolio" aria-label="Profile"><span class="tab-ico"><svg class="ico ico-f" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.4"/><path d="M12 13.8c-4.1 0-7.6 2.1-7.6 4.9V21h15.2v-2.3c0-2.8-3.5-4.9-7.6-4.9Z"/></svg></span></button>
 </nav>
 
+<!-- Get started welcome page (2026-11-28): the first screen of the
+     first-run sequence, in front of the 5% Quiz — the splash-style
+     front door the reference apps (Duolingo / Purpose / Spotify)
+     open with. Shown once per device, only when sr_onboard_v1 is
+     absent; "Get started" hands off to the auto quiz, and "I already
+     have an account" detours to the existing Cloud sync sign-in
+     (completing it there finishes onboarding outright). Driven by
+     the srWelcome module in app.js. -->
+<div id="gs-overlay" class="gs-overlay" hidden role="dialog" aria-modal="true" aria-label="Welcome to Mispriced">
+  <div class="gs-inner">
+    <div class="gs-brand">
+      <svg viewBox="0 0 100 100" width="76" height="76" aria-hidden="true"><circle cx="44" cy="44" r="29" fill="none" stroke="#F8C73D" stroke-width="6"/><polyline points="24,58 37,41 47,51 63,31" fill="none" stroke="#F8C73D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="65" y1="65" x2="85" y2="85" stroke="#F8C73D" stroke-width="7" stroke-linecap="round"/></svg>
+      <div class="gs-wordmark">MISPRICED</div>
+    </div>
+    <h2 class="gs-h">Know what a stock is worth — and what could go wrong — before you buy.</h2>
+    <p class="gs-sub">Value &amp; Safety scores with the math shown, for any stock.</p>
+    <p class="gs-effort">Starts with 2 quick questions — about 30 seconds.</p>
+    <div class="gs-actions">
+      <button id="gs-start" class="btn-gold wide" type="button">Get started</button>
+      <button id="gs-signin" class="gs-signin" type="button">I already have an account</button>
+    </div>
+    <p class="gs-beta">Early-access beta: everything is free while we learn what investors actually want. Founding members lock in $14.99/mo at launch.</p>
+  </div>
+</div>
+<button id="gs-back" class="gs-back" type="button" hidden>&#8249; Back</button>
+
 <!-- Onboarding: "The 5% Quiz". A fixed full-screen layer above the app
      shell, shown once on first launch (localStorage flag sr_onboard_v1,
      local-only, never synced) and replayable from Settings. All chart
