@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128170110';
+var APP_BUILD = 'stock-research-20261128170838';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15259,6 +15259,67 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * seeded. Settings quiz replays (mode 'replay') never show the
  * grid and never re-seed. State is one LOCAL-ONLY key,
  * sr_firstrun_v1 — never synced (kept out of SR_SYNC_DEFS). */
+/* Shared document scroll lock (Justin's hard rule, 2026-11-28):
+ * while onboarding surfaces are up, the page behind them is fully
+ * scroll-locked — html + body overflow hidden, counted so holders
+ * nest. Used by the first-run flow, the trial gate and the tour. */
+(function srScrollLock() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  var n = 0, saved = null;
+  window.srScrollLock = {
+    lock: function () {
+      if (n === 0) {
+        var body = document.body;
+        var y = 0;
+        try { y = window.scrollY || window.pageYOffset || 0; } catch (e) {}
+        saved = {
+          html: document.documentElement.style.overflow || '',
+          bodyOverflow: body ? (body.style.overflow || '') : '',
+          position: body ? (body.style.position || '') : '',
+          top: body ? (body.style.top || '') : '',
+          left: body ? (body.style.left || '') : '',
+          right: body ? (body.style.right || '') : '',
+          width: body ? (body.style.width || '') : '',
+          y: y
+        };
+        document.documentElement.style.overflow = 'hidden';
+        if (body) {
+          body.style.overflow = 'hidden';
+          /* overflow:hidden alone still lets scrollTo move the
+           * viewport in some browsers; pinning the body fixed at
+           * the current offset removes the scrollable flow
+           * entirely — no scroll, no rubber-band, no leaks. */
+          body.style.position = 'fixed';
+          body.style.top = (-y) + 'px';
+          body.style.left = '0';
+          body.style.right = '0';
+          body.style.width = '100%';
+        }
+      }
+      n++;
+    },
+    unlock: function () {
+      if (n > 0) n--;
+      if (n === 0 && saved) {
+        var body = document.body;
+        document.documentElement.style.overflow = saved.html;
+        if (body) {
+          body.style.overflow = saved.bodyOverflow;
+          body.style.position = saved.position;
+          body.style.top = saved.top;
+          body.style.left = saved.left;
+          body.style.right = saved.right;
+          body.style.width = saved.width;
+        }
+        var y = saved.y;
+        saved = null;
+        try { window.scrollTo(0, y); } catch (e) {}
+      }
+    },
+    count: function () { return n; }
+  };
+})();
+
 (function srFirstRun() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (typeof localStorage === 'undefined') return;
@@ -15288,6 +15349,23 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function writeState(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function startChoice() { try { return localStorage.getItem('sr_start_v1'); } catch (e) { return null; } }
 
+  /* Document scroll lock (Justin's hard rule, 2026-11-28): while
+   * a first-run surface is up, the page behind it cannot scroll
+   * or rubber-band. Reference-counted on window.srScrollLock so
+   * the pick grid, the trial gate and the spotlight tour can all
+   * hold it without fighting; each module tracks its own hold. */
+  var scrollHeld = false;
+  function holdScroll() {
+    if (scrollHeld) return;
+    scrollHeld = true;
+    try { window.srScrollLock.lock(); } catch (e) {}
+  }
+  function releaseScroll() {
+    if (!scrollHeld) return;
+    scrollHeld = false;
+    try { window.srScrollLock.unlock(); } catch (e) {}
+  }
+
   function updateCount() {
     var c = document.getElementById('fr-count');
     var btn = document.getElementById('fr-continue');
@@ -15315,6 +15393,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
       '<button type="button" class="fr-skip" id="fr-skip">I don\u2019t own any stocks yet</button></div>';
     body.innerHTML = h;
     overlay.hidden = false;
+    holdScroll();
     updateCount();
     body.querySelectorAll('.fr-pick').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -15346,6 +15425,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function skipGrid() {
     writeState({ stage: 'done', skipped: 1, ts: Date.now() });
     overlay.hidden = true;
+    releaseScroll();
     var choice = startChoice();
     try {
       if (choice === 'top10') switchTab('watchlist');
@@ -15376,6 +15456,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
     h += '</div>';
     body.innerHTML = h;
     overlay.hidden = false;
+    holdScroll();
     runBuild(picks);
   }
 
@@ -15442,6 +15523,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function finish() {
     writeState({ stage: 'done', ts: Date.now() });
     overlay.hidden = true;
+    releaseScroll();
     running = false;
     finishedFlag = true;
     /* Delivery: land on the seeded Watchlist with scores visible
@@ -15656,13 +15738,18 @@ if (typeof document !== 'undefined' && document.getElementById) {
     });
   }
 
+  var tgScrollHeld = false;
   function openGate(preview) {
     state = { screen: 0, plan: 'pro', cycle: 'annual', preview: !!preview };
     overlay.hidden = false;
+    if (!tgScrollHeld) { tgScrollHeld = true; try { window.srScrollLock.lock(); } catch (e) {} }
     render();
     if (!preview) hit('trialview');
   }
-  function closeGate() { overlay.hidden = true; }
+  function closeGate() {
+    overlay.hidden = true;
+    if (tgScrollHeld) { tgScrollHeld = false; try { window.srScrollLock.unlock(); } catch (e) {} }
+  }
   function decline() {
     if (!state.preview) {
       var st = readTrial() || {};
@@ -15814,6 +15901,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
  *  - STATIC: each step holds until Next. No auto-advance, no
  *    timers, no contextual triggers, no poller. The spotlight is
  *    recomputed only on step change and on window resize.
+ *  - SCROLL-LOCKED (Justin's hard rule): while the tour is up the
+ *    document cannot scroll or rubber-band — html/body overflow
+ *    hidden via window.srScrollLock, touch-action:none on the
+ *    layer, and non-passive touchmove/wheel guards that
+ *    preventDefault. The lock releases only for the instant a
+ *    step change scrolls its target into view, then re-engages
+ *    for the hold. The highlighted element is for looking, not
+ *    tapping: the layer captures every tap outside the card.
  *  - SPOTLIGHT: four dim rects leave a cutout over the target,
  *    which keeps full brightness under a 3px gold (#F8C73D) ring
  *    whose corner radius follows the element's own. The layer
@@ -15939,6 +16034,12 @@ if (typeof document !== 'undefined' && document.getElementById) {
       layer.appendChild(d);
       dims.push(d);
     }
+    /* Scroll-lock enforcement (Justin's hard rule): no touch-drag
+     * or wheel input leaks through the layer — the highlighted
+     * element is for looking, not tapping or scrolling. Only the
+     * card's Next / Skip tour / × respond. */
+    layer.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    layer.addEventListener('wheel', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
     ringEl = document.createElement('div');
     ringEl.className = 'tour-ring';
     layer.appendChild(ringEl);
@@ -15963,10 +16064,23 @@ if (typeof document !== 'undefined' && document.getElementById) {
     document.body.appendChild(layer);
   }
 
+  var tourScrollHeld = false;
+  function holdTourScroll() {
+    if (tourScrollHeld) return;
+    tourScrollHeld = true;
+    try { window.srScrollLock.lock(); } catch (e) {}
+  }
+  function releaseTourScroll() {
+    if (!tourScrollHeld) return;
+    tourScrollHeld = false;
+    try { window.srScrollLock.unlock(); } catch (e) {}
+  }
+
   function teardown() {
     if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
     layer = null; ringEl = null; cardEl = null; dims = [];
     active = false; idx = -1; steps = [];
+    releaseTourScroll();
   }
 
   function end() {
@@ -16011,11 +16125,16 @@ if (typeof document !== 'undefined' && document.getElementById) {
     idx = i;
     var step = steps[i];
     if (!step) { end(); return; }
+    /* Release the lock while navigating so the target can be
+     * scrolled into view; it re-engages the moment the step is
+     * placed (and stays on for the whole static hold). */
+    releaseTourScroll();
     if (step.tab) {
       try { switchTab(step.tab); } catch (e) {}
     }
     if (step.id === 'verdict') {
       paintCard(step, true);
+      holdTourScroll();
       var have = document.querySelector('#score-result .verdict');
       if (!have) {
         try {
@@ -16055,6 +16174,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
     el = step.anchor() || el;
     place(step, el);
     paintCard(step, false);
+    holdTourScroll();
   }
 
   function next() {

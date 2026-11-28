@@ -1370,7 +1370,7 @@ select { min-height: 48px; }
 /* ==== First-run picks + building moment, trial gate (2026-11-28) ==== */
 .fr-overlay { position: fixed; inset: 0; z-index: 210; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .fr-overlay[hidden] { display: none; }
-.fr-scroll { height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding: calc(24px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+.fr-scroll { height: 100%; overflow-y: auto; overscroll-behavior: none; display: flex; flex-direction: column; padding: calc(24px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
 .fr-inner { flex: 1 1 auto; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
 .fr-kicker { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 6px; }
 .fr-h { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 0 0 6px; }
@@ -1424,7 +1424,7 @@ select { min-height: 48px; }
 .tg-fine { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.5; }
 
 /* ==== Spotlight tour (srTour, 2026-11-28) ==== */
-.tour-layer { position: fixed; inset: 0; z-index: 320; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+.tour-layer { position: fixed; inset: 0; z-index: 320; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); touch-action: none; overscroll-behavior: none; }
 .tour-dim { position: fixed; background: rgba(18, 18, 18, .62); }
 .tour-ring { position: fixed; border: 3px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 4px rgba(248, 199, 61, .18); pointer-events: none; box-sizing: border-box; }
 .tour-card { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; background: var(--elev); color: var(--ink); border-radius: 16px; padding: 16px 16px 13px; box-shadow: 0 14px 40px rgba(0,0,0,.4); box-sizing: border-box; }
