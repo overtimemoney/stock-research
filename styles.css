@@ -801,6 +801,9 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .pro-lock-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .pro-lock-title { font-weight: 800; font-size: 15px; }
 .pro-lock .btn-ghost { margin-top: 8px; }
+.more-lock { margin-top: 12px; }
+.more-lock .btn-ghost { margin-top: 8px; }
+.biz-facts { font-size: 13.5px; font-weight: 600; margin: 2px 0 8px; }
 .pro-inc { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 16px; }
 .pro-inc-t { font-weight: 800; font-size: 15px; margin-bottom: 2px; }
 .tx-sum { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; background: var(--elev); }

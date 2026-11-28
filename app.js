@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128152611';
+var APP_BUILD = 'stock-research-20261128160153';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1516,12 +1516,31 @@ function segShares(seg) {
  * filings, numbers-free by construction) over the real revenue
  * split from its 10-K segments. Renders only when at least one of
  * the two exists — never a guessed split. */
+/* Real-number specifics under the (numbers-free) AI line, from the
+ * yearly statements already on the record: latest fiscal-year
+ * revenue with its year-on-year move, plus gross margin. Added
+ * 2026-11-28 at Justin's word that the section read too broad. */
+function bizFactsHtml(d) {
+  var yrs = (d.yearly || []).filter(function (y) { return isNum(y.rev) && y.rev > 0; });
+  if (!yrs.length) return '';
+  var last = yrs[yrs.length - 1];
+  var s = 'FY' + last.year + ' revenue ' + fmtCap(last.rev * 1e6);
+  var prev = yrs[yrs.length - 2];
+  if (prev && prev.year === last.year - 1) {
+    var g = (last.rev / prev.rev - 1) * 100;
+    if (isFinite(g)) s += ', ' + (g >= 0 ? 'up ' : 'down ') + fmtNum(Math.abs(g), 1) + '% on FY' + prev.year;
+  }
+  if (isNum(last.gm)) s += ' \u00b7 gross margin ' + fmtNum(last.gm, 0) + '%';
+  return '<p class="biz-facts">' + esc(s) + '.</p>';
+}
 function bizInnerHtml(d) {
   if (!d) return '';
   var segs = d.bizSegs || [];
-  if (!d.bizLine && segs.length < 2) return '';
+  var facts = bizFactsHtml(d);
+  if (!d.bizLine && segs.length < 2 && !facts) return '';
   var inner = '';
   if (d.bizLine) inner += '<p class="biz-line">' + esc(d.bizLine) + '</p>';
+  if (facts) inner += facts;
   if (segs.length >= 2) {
     inner += segs.map(function (sg) {
       var mgn = (isNum(sg.margin) && sg.margin >= -50 && sg.margin <= 100)
@@ -1791,8 +1810,19 @@ function ceoBlockHtml(d) {
  * dropdown named More, contents always expanded inside it. The
  * earnings line additionally appears OUTSIDE the dropdown when its
  * date is known for sure (earnEst false) — see renderScorecard. */
+function moreLockHtml() {
+  return '<div class="more-lock">' +
+    '<div class="pro-lock-top"><span class="earn-line ceo-line">More</span><span class="pro-pill">PRO</span></div>' +
+    '<p class="fineprint">CEO background, how it makes money, moat, competitors and market size \u2014 the full company picture.</p>' +
+    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+}
 function moreBlockHtml(d) {
   if (!d) return '';
+  /* More is a Pro feature (Justin's call, 2026-11-28): the CEO
+   * background, How it makes money, Moat, Competitors and Market
+   * size sit behind the same entitlement as the Deep Dive. Every
+   * beta account has Pro, so beta members never see the lock. */
+  if (!srPro()) return moreLockHtml();
   var secs = '';
   if (d.ceo) secs += '<div class="more-sec"><p class="earn-line ceo-line">' + ceoHeadHtml(d) + '</p>' + ceoInnerHtml(d) + '</div>';
   var bi = bizInnerHtml(d);
@@ -3847,13 +3877,14 @@ function closeProSheet() {
 function proSheetHtml() {
   var inc = '<div class="pro-inc">' +
     '<div class="pro-inc-row"><div class="pro-inc-t">SWOT Deep Dive</div><p class="fineprint">A full written SWOT for any stock — strengths, weaknesses, opportunities and threats, from the live numbers, headlines and 10-K risks.</p></div>' +
-    '<div class="pro-inc-row"><div class="pro-inc-t">Call summaries</div><p class="fineprint">The key points from the latest earnings call — what happened, the guidance, and what to watch — without reading the whole transcript.</p></div></div>';
+    '<div class="pro-inc-row"><div class="pro-inc-t">Call summaries</div><p class="fineprint">The key points from the latest earnings call — what happened, the guidance, and what to watch — without reading the whole transcript.</p></div>' +
+    '<div class="pro-inc-row"><div class="pro-inc-t">The full company picture</div><p class="fineprint">The More section on every stock — CEO background, how it makes money, moat, competitors and market size.</p></div></div>';
   if (srPro()) {
     return inc + '<div class="alert ok">Pro is active on your account.</div>';
   }
   var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
   if (uid) {
-    return inc + '<p class="fineprint">Pro is rolling out to beta accounts now. If your account has been granted access it switches on by itself — no code, no checkout yet.</p>' +
+    return inc + '<p class="fineprint">Every beta account has Pro automatically. If you are signed in with your beta account, tap Check again — it switches on by itself, no code, no checkout.</p>' +
       '<button type="button" class="btn-gold" id="pro-check-btn">Check again</button>';
   }
   return inc + '<p class="fineprint">Pro follows your account, not this device — sign in to use it.</p>' +
@@ -4482,6 +4513,8 @@ function renderScorecard(d) {
   loadSimilarStocks(d);
 
   loadDeepSwot(d);
+  var moreUnlockBtn = document.querySelector('#score-result .more-lock .pro-unlock');
+  if (moreUnlockBtn) moreUnlockBtn.addEventListener('click', function () { openProSheet(); });
   document.querySelectorAll('[data-stoggle]').forEach(function (b) {
     b.addEventListener('click', function () {
       var body = document.querySelector('[data-sbody="' + b.getAttribute('data-stoggle') + '"]');
