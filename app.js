@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128193032';
+var APP_BUILD = 'stock-research-20261128194706';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -14541,6 +14541,18 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * replays it any time in mode 'replay', where Skip stays available and
  * leaving a replay never changes the flag.
  *
+ * The flow is seven one-idea pages (2026-11-28): setup 1 (the 401(k)
+ * baseline fact) -> question 1 -> reveal 1 -> setup 2 (the 20%
+ * stretch) -> question 2 -> reveal 2 -> the final screen. Setup and
+ * reveal pages advance ONLY via their gold Next button (static — no
+ * auto-advance, no tap-anywhere); question pages advance by tapping
+ * an answer, which lands on that question's reveal page (verdict +
+ * the user's pick vs the correct figure, shown big). showPage() is
+ * the single navigation point: it drives the progress bar (7 even
+ * steps; the label still counts questions) and fires the screen
+ * tallies — q1 when question page 1 displays, q2 when question
+ * page 2 displays, final when the final screen displays.
+ *
  * Every number on the chart comes from the same future-value-of-an-
  * annuity formula, computed live: $500/month = $6,000/year, annual
  * compounding, contributions at each year-end, FV = 6000*((1+r)^t-1)/r.
@@ -14640,31 +14652,44 @@ if (typeof document !== 'undefined' && document.getElementById) {
       }
     }
 
-    /* Progress header (signage only): the bar fills evenly across the
-     * four steps of the flow — step 1 = Q1 question (25%), step 2 =
-     * Q1 reveal (50%), step 3 = Q2 question (75%), step 4 = final
-     * screen (100%) — while the label still counts questions. */
-    function setProgress(step) {
+    /* Progress header (signage only): the bar fills evenly across
+     * the seven pages of the flow — page n fills n/7 of the bar —
+     * while the label still counts questions: setup/reveal pages
+     * carry their question's label, the final page reads "Done". */
+    function setProgress(page) {
       var label = document.getElementById('ob-step-label');
       var fill = document.getElementById('ob-bar-fill');
-      if (fill) fill.style.width = (step * 25) + '%';
-      if (label) label.textContent = step >= 4 ? 'Done' : 'Question ' + (step <= 2 ? 1 : 2) + ' of 2';
+      if (fill) fill.style.width = (page * 100 / 7) + '%';
+      if (label) label.textContent = page >= 7 ? 'Done' : 'Question ' + (page <= 3 ? 1 : 2) + ' of 2';
+    }
+
+    /* The seven pages, in order. showPage() is the ONLY way the
+     * flow moves: it unhides exactly one page, stamps the overlay's
+     * data-ob-screen (the usage-stats boot fallback reads it),
+     * advances the progress bar, and fires the screen tally for the
+     * three measured pages. The final page also (re)draws the chart
+     * with all three curves — the chart lives only on that page
+     * now, so its draw animation runs as the page lands. */
+    var PAGES = ['setup1', 'q1', 'reveal1', 'setup2', 'q2', 'reveal2', 'final'];
+    function showPage(name) {
+      for (var i = 0; i < PAGES.length; i++) {
+        var el = document.getElementById('ob-page-' + PAGES[i]);
+        if (el) el.hidden = (PAGES[i] !== name);
+      }
+      try { overlay.setAttribute('data-ob-screen', name); } catch (e) {}
+      setProgress(PAGES.indexOf(name) + 1);
+      if (scroller) scroller.scrollTop = 0;
+      if (name === 'q1') statScreen('q1');
+      else if (name === 'q2') statScreen('q2');
+      else if (name === 'final') {
+        visible = ['10', '15', '20'];
+        renderChart('20');
+        statScreen('final');
+      }
     }
 
     function resetQuiz() {
       visible = ['10'];
-      overlay.classList.remove('ob-q1-done');
-      overlay.classList.remove('ob-final');
-      var intro = document.getElementById('ob-intro');
-      var p1 = document.getElementById('ob-panel-1');
-      var p2 = document.getElementById('ob-panel-2');
-      if (intro) intro.hidden = false;
-      if (p1) p1.hidden = false;
-      if (p2) p2.hidden = true;
-      ['ob-reveal-1', 'ob-reveal-2'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.hidden = true;
-      });
       ['ob-opts-1', 'ob-opts-2'].forEach(function (id) {
         var wrap = document.getElementById(id);
         if (!wrap) return;
@@ -14675,13 +14700,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
           opts[i].classList.remove('right', 'wrong', 'dim');
         }
       });
-      ['ob-hint-1', 'ob-hint-2'].forEach(function (id) {
-        var h = document.getElementById(id);
-        if (h) h.hidden = false;
+      [1, 2].forEach(function (q) {
+        var v = document.getElementById('ob-verdict-' + q);
+        var p = document.getElementById('ob-picked-' + q);
+        if (v) { v.textContent = ''; v.classList.remove('good'); }
+        if (p) p.textContent = '';
       });
-      setProgress(1);
-      if (scroller) scroller.scrollTop = 0;
-      renderChart('10');
+      renderChart();
+      showPage('setup1');
     }
     /* Two ways the quiz can be open:
      * 'auto'   — the automatic first-launch showing. UNSKIPPABLE: the
@@ -14710,9 +14736,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
     function openQuiz(m) {
       quizMode = (m === 'auto') ? 'auto' : 'replay';
       overlay.classList.toggle('ob-locked', quizMode === 'auto');
-      resetQuiz();
+      resetQuiz(); /* lands on setup page 1; no tally fires there */
       overlay.hidden = false;
-      statScreen('q1');
     }
     function dismissQuiz() {
       if (quizMode === 'auto') return; /* unskippable on first launch */
@@ -14758,20 +14783,10 @@ if (typeof document !== 'undefined' && document.getElementById) {
       }
     }
     function finishQuiz() { enterApp('research'); }
-    function reveal(id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      el.hidden = false;
-      setTimeout(function () {
-        try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
-      }, 400);
-    }
     function answer(q, btn) {
       var wrap = document.getElementById('ob-opts-' + q);
       if (!wrap || wrap.classList.contains('locked')) return;
       wrap.classList.add('locked');
-      var hint = document.getElementById('ob-hint-' + q);
-      if (hint) hint.hidden = true; /* replaced by the reveal's button */
       var opts = wrap.querySelectorAll('.ob-opt');
       for (var i = 0; i < opts.length; i++) {
         opts[i].disabled = true;
@@ -14779,25 +14794,23 @@ if (typeof document !== 'undefined' && document.getElementById) {
         else if (opts[i] === btn) opts[i].classList.add('wrong');
         else opts[i].classList.add('dim');
       }
+      /* The reveal page carries the verdict: the user's pick stays
+       * visible next to the correct figure (shown big on the reveal
+       * page itself), right or wrong — the same information the old
+       * same-screen option marking conveyed. */
+      var correct = !!(btn && btn.hasAttribute('data-correct'));
+      var verdict = document.getElementById('ob-verdict-' + q);
+      var picked = document.getElementById('ob-picked-' + q);
+      if (verdict) {
+        verdict.textContent = correct ? "That's right." : 'Not quite.';
+        verdict.classList.toggle('good', correct);
+      }
+      if (picked && btn) picked.textContent = 'You picked ' + btn.textContent + '.';
       if (q === 1) {
         visible = ['10', '15'];
-        /* No-scroll fit: compact the intro for the reveal so the
-         * callout + Next button share Q1's screen (see .ob-q1-done). */
-        overlay.classList.add('ob-q1-done');
-        renderChart('15');
-        setProgress(2); /* Q1 reveal: bar halfway */
-        reveal('ob-reveal-1');
+        showPage('reveal1');
       } else {
-        visible = ['10', '15', '20'];
-        /* Final screen: Q2's question and its answered options have
-         * done their job — the .ob-final state hides them so the
-         * verdict, punchline and CTA get the screen (see styles.css).
-         * resetQuiz() removes the class, so replay shows them again. */
-        overlay.classList.add('ob-final');
-        renderChart('20');
-        setProgress(4); /* final screen */
-        statScreen('final');
-        reveal('ob-reveal-2');
+        showPage('reveal2');
       }
     }
 
@@ -14817,17 +14830,11 @@ if (typeof document !== 'undefined' && document.getElementById) {
     if (startTop10Btn) startTop10Btn.addEventListener('click', function () { enterApp('top10'); });
     var startMarketBtn = document.getElementById('ob-start-market');
     if (startMarketBtn) startMarketBtn.addEventListener('click', function () { enterApp('market'); });
-    var nextBtn = document.getElementById('ob-next-1');
-    if (nextBtn) nextBtn.addEventListener('click', function () {
-      var intro = document.getElementById('ob-intro');
-      var p1 = document.getElementById('ob-panel-1');
-      var p2 = document.getElementById('ob-panel-2');
-      if (intro) intro.hidden = true;
-      if (p1) p1.hidden = true;
-      if (p2) p2.hidden = false;
-      setProgress(3);
-      statScreen('q2');
-      if (scroller) { try { scroller.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { scroller.scrollTop = 0; } }
+    /* Setup and reveal pages move ONLY via their gold Next button. */
+    [['ob-next-setup1', 'q1'], ['ob-next-reveal1', 'setup2'],
+     ['ob-next-setup2', 'q2'], ['ob-next-reveal2', 'final']].forEach(function (pair) {
+      var b = document.getElementById(pair[0]);
+      if (b) b.addEventListener('click', function () { showPage(pair[1]); });
     });
     var replayBtn = document.getElementById('menu-quiz');
     if (replayBtn) replayBtn.addEventListener('click', function () {
@@ -15394,14 +15401,21 @@ if (typeof document !== 'undefined' && document.getElementById) {
       } catch (err) {}
     });
   } catch (e) {}
-  /* Boot case: on a first launch the quiz opens (Q1 on screen)
-   * BEFORE this module loads, so its 'sr-quiz-screen' broadcast
-   * was missed. The auto-mode overlay carries .ob-locked — if it's
-   * up right now, Q1 is displaying: count it (the session flag
-   * keeps this and the listener from ever double-counting). */
+  /* Boot case: on a first launch the quiz can open BEFORE this
+   * module loads (the welcome module's fallback path), so the
+   * 'sr-quiz-screen' broadcast for the page on screen was missed.
+   * The auto-mode overlay carries .ob-locked and the quiz stamps
+   * its current page in data-ob-screen — count THAT page if it is
+   * one of the measured ones (the session flag keeps this and the
+   * listener from ever double-counting). The quiz now opens on
+   * setup page 1, which is not a measured page, so an overlay
+   * sitting there counts nothing. */
   try {
     var obEl = document.getElementById('ob-overlay');
-    if (obEl && !obEl.hidden && obEl.classList.contains('ob-locked')) hitOnce('q1');
+    if (obEl && !obEl.hidden && obEl.classList.contains('ob-locked')) {
+      var scr = obEl.getAttribute('data-ob-screen');
+      if (scr === 'q1' || scr === 'q2' || scr === 'final') hitOnce(scr);
+    }
   } catch (e) {}
 })();
 

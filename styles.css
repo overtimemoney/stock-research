@@ -904,18 +904,19 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 /* ---------- onboarding: The 5% Quiz ---------- */
 /* Fixed full-screen layer above the whole app shell (tabbar is z 30,
  * sheets are z 90, so the quiz sits at 200). NO SCROLLING anywhere in
- * the quiz (Justin, 2026-10-31): every step fits the viewport by
+ * the quiz (Justin, 2026-10-31): every page fits the viewport by
  * construction. The overlay is a flex column pinned to the app shell
- * height (same --app-h cascade as body, so it follows fitShell());
- * every block is flex:0 0 auto EXCEPT the chart card, which is
- * flex:1 1 auto with a 110px floor and absorbs all slack/shrinkage.
- * The SVG scales into whatever height the card gives it (viewBox +
- * preserveAspectRatio letterbox; the dash-draw animation is
- * resolution-independent). Fixed content is budgeted to fit a
- * 375x667 viewport after safe-area padding; once Q1 is answered the
- * intro compacts (.ob-q1-done) and the answered options shrink
- * (.ob-opts.locked) so Reveal 1 fits the same screen. Theme vars keep
- * it matched to the black-and-gold identity in both themes. */
+ * height (same --app-h cascade as body, so it follows fitShell()).
+ * The flow is SEVEN one-idea pages (2026-11-28): setup 1, question 1,
+ * reveal 1, setup 2, question 2, reveal 2, final — exactly one
+ * .ob-page is unhidden at a time. Setup/reveal pages center their
+ * single idea (.ob-page-main) with the Next button pinned to the
+ * bottom; the final page's chart card is flex:1 1 auto with a 110px
+ * floor and absorbs all slack/shrinkage (the SVG scales into
+ * whatever height the card gives it — viewBox + preserveAspectRatio
+ * letterbox; the dash-draw animation is resolution-independent).
+ * Theme vars keep it matched to the black-and-gold identity in both
+ * themes. */
 .ob-overlay { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .ob-overlay[hidden] { display: none; }
 /* Top padding clears the frosted top strip with room to spare:
@@ -928,7 +929,17 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-kicker { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .ob-skip { background: none; border: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); padding: 4px 2px; cursor: pointer; }
 .ob-overlay.ob-locked .ob-skip { display: none; }
-#ob-intro, .ob-panel { flex: 0 0 auto; }
+.ob-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ob-page[hidden] { display: none; }
+.ob-page-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.ob-next { flex: 0 0 auto; }
+.ob-verdict { font-size: 22px; font-weight: 900; text-align: center; margin: 0 0 4px; }
+.ob-verdict.good { color: var(--good); }
+.ob-picked { font-size: 14px; font-weight: 700; color: var(--muted); text-align: center; margin: 0 0 10px; }
+.ob-reveal-big { font-size: 42px; text-align: center; margin: 0 0 12px; }
+.ob-setup-big { font-size: 42px; text-align: center; margin: 0 0 8px; }
+.ob-setup-line { font-size: 15.5px; font-weight: 700; line-height: 1.38; color: var(--ink2); text-align: center; margin: 0; }
+.ob-final-body { flex: 0 0 auto; }
 .ob-h { font-size: 23px; line-height: 1.22; margin: 2px 0 6px; }
 .ob-context { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 8px; box-shadow: 0 2px 14px var(--shadow); }
 .ob-context p { margin: 0; font-size: 13.5px; line-height: 1.42; color: var(--ink2); }
@@ -951,28 +962,20 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-opt.dim { opacity: .4; }
 .ob-opt.right { border-color: var(--good); background: var(--chip-pass-bg); color: var(--good); opacity: 1; }
 .ob-opt.wrong { border-color: var(--bad); background: var(--chip-fail-bg); color: var(--bad); opacity: 1; }
-.ob-reveal { margin-top: 8px; }
-.ob-reveal .btn-gold.wide { margin-top: 0; }
 .ob-callout { font-size: 14px; font-weight: 700; line-height: 1.4; background: var(--chip-bg); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 8px 11px; margin: 0 0 8px; }
 .ob-punch { font-size: 13.5px; line-height: 1.36; color: var(--ink2); margin: 0 0 8px; }
 .ob-disclaimer { font-size: 11px; line-height: 1.4; color: var(--muted); margin: 0 0 8px; }
 .ob-progress { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; }
 .ob-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.ob-bar-fill { height: 100%; width: 25%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
+.ob-bar-fill { height: 100%; width: 14.29%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
 .ob-step-label { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .ob-hint { font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: center; margin: 8px 0 0; }
 .ob-hint[hidden] { display: none; }
-/* Final screen (Q2 answered): the question text and the answered
- * options leave the flow entirely — the verdict banner carries the
- * result — and the closing copy tightens so chart + verdict +
- * punchline + CTA share one screen. Elements are hidden, not
- * removed: resetQuiz() drops .ob-final and replay shows them again. */
-.ob-overlay.ob-final #ob-panel-2 .ob-q,
-.ob-overlay.ob-final #ob-opts-2,
-.ob-overlay.ob-final #ob-hint-2 { display: none; }
-.ob-overlay.ob-final .ob-reveal { margin-top: 2px; }
-.ob-overlay.ob-final .ob-callout { margin-bottom: 6px; }
-.ob-overlay.ob-final .ob-punch { margin-bottom: 6px; }
+/* Final page: the closing copy tightens (the same numbers the old
+ * .ob-final state used) so chart + verdict banner + punchline +
+ * CTA + start-choice row share one screen. */
+#ob-page-final .ob-callout { margin-bottom: 6px; }
+#ob-page-final .ob-punch { margin-bottom: 6px; }
 /* Start-choice row (Adi check 3, 2026-11-24): a quiet alternative
  * under the primary CTA — where a first-run user chooses to enter
  * is remembered and steers their first return open too. Kept small
@@ -988,9 +991,9 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
  * mark + outcome headline up top, actions pinned low, the beta
  * line quiet at the foot. Black-and-gold in both themes via the
  * shared vars; the mark itself is always the gold splash SVG. */
-.gs-overlay { position: fixed; inset: 0; z-index: 205; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+.gs-overlay { position: fixed; inset: 0; z-index: 205; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); max-height: 100dvh; }
 .gs-overlay[hidden] { display: none; }
-.gs-inner { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(24px + env(safe-area-inset-top)) 22px calc(10px + env(safe-area-inset-bottom)); }
+.gs-inner { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: none; padding: calc(24px + env(safe-area-inset-top)) 22px calc(10px + env(safe-area-inset-bottom)); }
 .gs-brand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 4vh 0 26px; }
 .gs-wordmark { color: var(--gold); font-size: 14px; font-weight: 700; letter-spacing: .38em; margin-right: -.38em; }
 .gs-h { font-size: 25px; line-height: 1.24; font-weight: 900; letter-spacing: -.01em; text-align: center; margin: 0 0 12px; }
@@ -1000,23 +1003,30 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .gs-signin { background: none; border: none; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--ink2); padding: 12px 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .gs-signin:active { transform: scale(.98); }
 .gs-beta { font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; margin: 10px 0 0; }
+/* Height safety (Justin's screenshot, 2026-11-28): in standalone,
+ * fitShell pins --app-h to max(innerHeight, screen.height), but iOS
+ * can report innerHeight SHORT while screen.height stays physical —
+ * the overlay then stood taller than the area iOS actually paints,
+ * and because .gs-actions is bottom-pinned (margin-top:auto) the
+ * excess landed on the beta line, clipping its last line(s) below
+ * the visible edge. The max-height:100dvh clamp on .gs-overlay caps
+ * the box at the real visible viewport (a no-op when --app-h is
+ * correct; the strip it can expose below is body bg, same color),
+ * .gs-inner scrolls internally as a backstop on very short screens,
+ * and below 700px tall the brand block and headline tighten so the
+ * whole page fits with room to spare. */
+/* Short screens: tighten the top of the page so everything through
+ * the beta line fits without the backstop scroll. */
+@media (max-height: 700px) {
+  .gs-brand { margin: 10px 0 18px; gap: 10px; }
+  .gs-brand svg { width: 60px; height: 60px; }
+  .gs-h { font-size: 22px; margin-bottom: 10px; }
+}
 /* Detour affordance while the welcome flow is parked on the Cloud
  * sync sign-in: a quiet fixed chip back to the Get started page.
  * Only ever visible in that state (srWelcome toggles [hidden]). */
 .gs-back { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 150; font: inherit; font-size: 14px; font-weight: 800; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; cursor: pointer; box-shadow: 0 2px 14px var(--shadow); }
 .gs-back[hidden] { display: none; }
-/* Reveal-1 compaction: once Q1 is answered, the orientation line has
- * done its job (the progress header carries the signage from here)
- * and the intro shrinks so the callout + Next button fit the same
- * screen with the chart still at a readable height. All copy strings
- * are unchanged; only sizes/timing of the guidance line differ. */
-.ob-overlay.ob-q1-done .ob-h { font-size: 19px; line-height: 1.18; margin-bottom: 4px; }
-.ob-overlay.ob-q1-done .ob-q { font-size: 15px; margin-bottom: 6px; }
-.ob-overlay.ob-q1-done .ob-context { padding: 6px 10px; margin-bottom: 6px; }
-.ob-overlay.ob-q1-done .ob-context p { font-size: 12.5px; line-height: 1.32; }
-.ob-overlay.ob-q1-done .ob-big { font-size: 23px; margin: 1px 0; }
-.ob-overlay.ob-q1-done .ob-context .ob-small { font-size: 11px; }
-
 /* Full-screen stock overview: a panel that pans in from the right
  * over the watchlist and slides back out to the right on close
  * (Justin's ask, 2026-10-29). Lives outside the tab system so the

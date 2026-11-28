@@ -731,32 +731,18 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
         <div class="ob-bar"><div class="ob-bar-fill" id="ob-bar-fill"></div></div>
         <span class="ob-step-label" id="ob-step-label">Question 1 of 2</span>
       </div>
-      <div id="ob-intro">
-        <h2 class="ob-h">Same saver — but 15% a year instead of 10%. Where do they end up?</h2>
-        <div class="ob-context">
-          <p>The average 401(k) saver puts in $500 a month. At 10% a year, after 40 years that's</p>
-          <div class="ob-big gold-text">$2.66 million</div>
-          <p class="ob-small">— on just $240,000 paid in.</p>
+      <div id="ob-page-setup1" class="ob-page">
+        <div class="ob-page-main">
+          <div class="ob-context">
+            <p>The average 401(k) saver puts in $500 a month. At 10% a year, after 40 years that's</p>
+            <div class="ob-big gold-text">$2.66 million</div>
+            <p class="ob-small">— on just $240,000 paid in.</p>
+          </div>
         </div>
+        <button id="ob-next-setup1" class="btn-gold wide ob-next" type="button">Next &rarr;</button>
       </div>
-      <div class="ob-chart-card">
-        <svg id="ob-chart" viewBox="0 0 360 220" role="img" aria-label="Chart of a $500 monthly investment compounding over 40 years">
-          <text id="ob-ymax" class="ob-axis-txt" x="6" y="12"></text>
-          <line id="ob-axis" x1="6" y1="196" x2="354" y2="196" stroke-width="1"/>
-          <text class="ob-axis-txt" x="6" y="210">0</text>
-          <text class="ob-axis-txt" x="88" y="210">10</text>
-          <text class="ob-axis-txt" x="175" y="210">20</text>
-          <text class="ob-axis-txt" x="262" y="210">30</text>
-          <text class="ob-axis-txt" x="344" y="210">40</text>
-          <path id="ob-line-10" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <path id="ob-line-15" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" hidden/>
-          <path id="ob-line-20" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" hidden/>
-          <circle id="ob-dot-10" class="ob-dot" r="3.5" hidden/>
-          <circle id="ob-dot-15" class="ob-dot" r="3.5" hidden/>
-          <circle id="ob-dot-20" class="ob-dot" r="3.5" hidden/>
-        </svg>
-      </div>
-      <div id="ob-panel-1" class="ob-panel">
+      <div id="ob-page-q1" class="ob-page" hidden>
+        <h2 class="ob-h">Same saver — but 15% a year instead of 10%. Where do they end up?</h2>
         <div class="ob-opts" id="ob-opts-1">
           <button class="ob-opt" type="button" data-obq="1">$3.99M</button>
           <button class="ob-opt" type="button" data-obq="1">$5.31M</button>
@@ -764,12 +750,24 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
           <button class="ob-opt" type="button" data-obq="1" data-correct="1">$10.67M</button>
         </div>
         <p class="ob-hint" id="ob-hint-1">Tap an answer to continue</p>
-        <div id="ob-reveal-1" class="ob-reveal" hidden>
-          <p class="ob-callout">4&times; as much money. Same savings, same 40 years — just 5% more per year = $8.02 million more.</p>
-          <button id="ob-next-1" class="btn-gold wide" type="button">Next question &rarr;</button>
-        </div>
       </div>
-      <div id="ob-panel-2" class="ob-panel" hidden>
+      <div id="ob-page-reveal1" class="ob-page" hidden>
+        <div class="ob-page-main">
+          <p class="ob-verdict" id="ob-verdict-1"></p>
+          <p class="ob-picked" id="ob-picked-1"></p>
+          <div class="ob-big ob-reveal-big gold-text">$10.67 million</div>
+          <p class="ob-callout">4&times; as much money. Same savings, same 40 years — just 5% more per year = $8.02 million more.</p>
+        </div>
+        <button id="ob-next-reveal1" class="btn-gold wide ob-next" type="button">Next &rarr;</button>
+      </div>
+      <div id="ob-page-setup2" class="ob-page" hidden>
+        <div class="ob-page-main">
+          <div class="ob-big ob-setup-big gold-text">20% a year</div>
+          <p class="ob-setup-line">The next step up — 10% more than the 401(k). Same $500 a month.</p>
+        </div>
+        <button id="ob-next-setup2" class="btn-gold wide ob-next" type="button">Next &rarr;</button>
+      </div>
+      <div id="ob-page-q2" class="ob-page" hidden>
         <p class="ob-q">And at 20% per year — 10% more than the 401(k)? Same $500 a month.</p>
         <div class="ob-opts" id="ob-opts-2">
           <button class="ob-opt" type="button" data-obq="2">$21.35M</button>
@@ -778,7 +776,35 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
           <button class="ob-opt" type="button" data-obq="2">$66.47M</button>
         </div>
         <p class="ob-hint" id="ob-hint-2">Tap an answer to continue</p>
-        <div id="ob-reveal-2" class="ob-reveal" hidden>
+      </div>
+      <div id="ob-page-reveal2" class="ob-page" hidden>
+        <div class="ob-page-main">
+          <p class="ob-verdict" id="ob-verdict-2"></p>
+          <p class="ob-picked" id="ob-picked-2"></p>
+          <div class="ob-big ob-reveal-big gold-text">$44.06 million</div>
+          <p class="ob-callout">16.6&times; the 401(k) — from the same $500 a month.</p>
+        </div>
+        <button id="ob-next-reveal2" class="btn-gold wide ob-next" type="button">Next &rarr;</button>
+      </div>
+      <div id="ob-page-final" class="ob-page" hidden>
+        <div class="ob-chart-card">
+          <svg id="ob-chart" viewBox="0 0 360 220" role="img" aria-label="Chart of a $500 monthly investment compounding over 40 years">
+            <text id="ob-ymax" class="ob-axis-txt" x="6" y="12"></text>
+            <line id="ob-axis" x1="6" y1="196" x2="354" y2="196" stroke-width="1"/>
+            <text class="ob-axis-txt" x="6" y="210">0</text>
+            <text class="ob-axis-txt" x="88" y="210">10</text>
+            <text class="ob-axis-txt" x="175" y="210">20</text>
+            <text class="ob-axis-txt" x="262" y="210">30</text>
+            <text class="ob-axis-txt" x="344" y="210">40</text>
+            <path id="ob-line-10" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="ob-line-15" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" hidden/>
+            <path id="ob-line-20" class="ob-line" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" hidden/>
+            <circle id="ob-dot-10" class="ob-dot" r="3.5" hidden/>
+            <circle id="ob-dot-15" class="ob-dot" r="3.5" hidden/>
+            <circle id="ob-dot-20" class="ob-dot" r="3.5" hidden/>
+          </svg>
+        </div>
+        <div class="ob-final-body">
           <p class="ob-callout">16.6&times; the 401(k). $44.06M vs $2.66M — from the same $500 a month.</p>
           <p class="ob-punch">20% a year, every year, is something almost nobody can do — that's Warren Buffett territory. But 15%? That's just the difference between knowing what to buy… and what not to buy.</p>
           <p class="ob-punch">This app helps you tell the difference.</p>
