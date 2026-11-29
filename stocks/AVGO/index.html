@@ -173,6 +173,13 @@
   footer .foot-brand { color: var(--ink2); font-weight: 600; }
   p.body { color: var(--ink2); margin: 0; font-size: 16px; }
   p.body + p.body { margin-top: 10px; }
+  .biz h3 { font-size: 16.5px; margin: 18px 0 4px; color: var(--ink); font-weight: 800; }
+  .biz h3:first-of-type { margin-top: 4px; }
+  .biz p { color: var(--ink2); margin: 0; font-size: 16px; }
+  .biz p strong { color: var(--ink); }
+  .bm-title { font-weight: 800; color: var(--ink); margin: 16px 0 4px; font-size: 16px; }
+  .bm { margin: 0; padding-left: 20px; color: var(--ink2); font-size: 15.5px; }
+  .bm li { margin: 3px 0; }
 </style>
 </head>
 <body>
@@ -211,6 +218,42 @@
   <section class="card" aria-label="The catch">
     <h2>The catch</h2>
     <p class="catch-text">Broadcom looks cheap at a forward P/E of 16 — but that price only works if earnings <span class="hl">nearly triple in two years</span>, from $10.20 to $28.08 a share. If earnings come in lower than that path, the stock isn't cheap at this price.</p>
+  </section>
+
+  <!-- The business behind the numbers -->
+  <section class="card biz" aria-label="The business behind the numbers">
+    <h2>The business behind the numbers</h2>
+    <p>The score above is built on an earnings forecast. This is what the forecast is built on — five links, in the order they have to hold.</p>
+
+    <h3>1. The demand</h3>
+    <p>Every AI answer runs on chips sitting in a datacenter. That compute has to be built, connected, and powered before it can be sold. Broadcom sells two of the pieces inside: <strong>custom AI chips</strong>, designed with each big customer for its own systems, and the <strong>Ethernet networking</strong> — its Tomahawk and Jericho switch chips — that links thousands of those chips into one cluster. Power is the physical limit on the whole chain: in the US, connecting new power projects to the grid took a median of <strong>61 months</strong> for projects finished in 2025 (Lawrence Berkeley National Laboratory).</p>
+
+    <h3>2. The orders</h3>
+    <p>This is contracted work, not hope. AI semiconductor revenue was <strong>$16.7 billion</strong> in the quarter ended August 2, 2026, up 221% from a year earlier. Broadcom's contracted backlog — orders signed but not yet delivered — stood at <strong>$179.2 billion</strong> on August 2, 2026, up from $33.3 billion at the end of fiscal 2025. The custom-chip customer list is short and named: <strong>Google</strong> (Broadcom supplies its future TPUs under a deal running through 2031), <strong>Meta</strong> (chip partnership extended through 2029), <strong>OpenAI</strong> (its first custom chip shipped in 2026, with a 10-gigawatt build planned), <strong>Anthropic</strong> (about 3.5 gigawatts of TPU capacity from 2027), plus ByteDance and Fujitsu. Management has laid out AI revenue of about $58 billion for fiscal 2026 and a line of sight to roughly $115 billion in fiscal 2027 and $230 billion in fiscal 2028. The analyst forecast on this page is built on that path.</p>
+
+    <h3>3. The money paying for it</h3>
+    <p>Broadcom's customers pay for datacenters out of their own cash. The four biggest — Amazon, Alphabet, Microsoft, and Meta — plan roughly <strong>$700–735 billion</strong> of capital spending in 2026. In the September 2026 quarter, that spending passed what several of them took in: Alphabet's free cash flow was <strong>−$9.1 billion</strong> for the quarter, Meta's was <strong>−$2.1 billion</strong>, and Amazon's free cash flow over the trailing twelve months was <strong>−$42.4 billion</strong>. Microsoft was the exception — $58.0 billion of operating cash flow against $39.4 billion of capital spending left it about $18.6 billion ahead. The gap is being borrowed: those four plus Oracle issued <strong>$218.1 billion</strong> of investment-grade bonds in 2026 by early October, more than double their total for all of 2025. So is there room for more spending? Their cash generation is still growing, and they can borrow on good terms — but spending is now growing faster than the cash, so each further year of it leans harder on debt. The room exists. It is no longer free.</p>
+
+    <h3>4. The slice</h3>
+    <p>Broadcom's growth runs through a handful of buyers. Its top five end customers were about <strong>55% of revenue</strong> in the August 2026 quarter, up from about 40% a year earlier. Every one of those customers has other options: Nvidia's ready-made GPUs, a rival chip designer such as Marvell, or doing more of the design work itself. A delay, a budget cut, or a shift at any one customer lands directly on Broadcom's numbers.</p>
+
+    <h3>5. The margin fight</h3>
+    <p>Broadcom's two businesses keep very different shares of each dollar. Its software — VMware — earned a <strong>94% gross margin</strong> in the August 2026 quarter. Its chips earn less, and custom AI chips carry expensive parts Broadcom buys from others: memory, wafers, and packaging. So the faster AI chips grow, the lower the blended margin goes — it was <strong>75%</strong> in the August 2026 quarter, down from 78.4% a year earlier, and Broadcom guides to about <strong>73%</strong> for the following quarter as the AI share rises. Scale pushes the other way on operating costs, and operating margin is still high. Put plainly: <strong>the earnings path needs revenue to do the heavy lifting while margins roughly hold. Growth and margin expansion cannot both be assumed.</strong></p>
+
+    <p class="bm-title">What would make earnings beat the forecast</p>
+    <ul class="bm">
+      <li>The backlog converts on schedule — the $179.2 billion order book turns into shipped chips, starting with the December 9 report and its $21.7 billion AI revenue guide for the quarter.</li>
+      <li>Newer customers ramp on time: OpenAI's chip deploys from late 2026, and Anthropic's TPU capacity starts in 2027.</li>
+      <li>The big customers guide 2027 spending up again — Amazon and Alphabet have already said 2027 will be higher.</li>
+      <li>Gross margin holds near guidance instead of sliding further as AI mix grows.</li>
+    </ul>
+    <p class="bm-title">What would make earnings miss it</p>
+    <ul class="bm">
+      <li>One big customer delays or slows a buildout — five customers are about 55% of revenue.</li>
+      <li>Customer spending guides flatten as free cash flow stays negative and borrowing gets more expensive.</li>
+      <li>Power and grid delays push datacenter openings — and chip deliveries — to the right.</li>
+      <li>The margin slide runs faster than revenue growth, or the fiscal 2028 forecast — resting on only 3 analysts — gets cut as more estimates come in.</li>
+    </ul>
   </section>
 
   <!-- Key numbers -->
