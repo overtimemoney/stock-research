@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261129070337';
+var APP_BUILD = 'stock-research-20261129070929';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6752,12 +6752,26 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
   var labStride = 1;
   var estW = widest(labs) * vfs * 0.64;
   if (estW > bw * 0.98) labStride = Math.max(2, Math.ceil(estW / (bw * 0.98)));
-  var labs2 = null, pairStride = 1;
+  var labs2 = null, pairStride = 1, vfs2 = vfs;
   if (pair) {
     labs2 = pair.map(function (v) { return isNum(v) ? String(combo.pairFmt(v)) : ''; }).map(qmCompact);
-    var estW2 = widest(labs2) * vfs * 0.64;
-    pairStride = estW2 > bw * 0.94 ? Math.max(2, Math.ceil(estW2 / (bw * 0.94))) : 1;
-    if (pairStride < labStride) pairStride = labStride;
+    var estW2 = widest(labs2) * vfs2 * 0.64;
+    if (estW2 > bw * 0.94) {
+      vfs2 = Math.max(big ? 13 : 10.5, Math.floor(vfs * (bw * 0.94 / estW2) * 2) / 2);
+      estW2 = widest(labs2) * vfs2 * 0.64;
+    }
+    if (estW2 > bw * 0.94) pairStride = Math.max(2, Math.ceil(estW2 / (bw * 0.94)));
+  }
+  /* Value labels are collected and painted LAST (after the bars and
+   * the overlay lines) so a bar can never bury one -- Justin's
+   * screenshot had a Net income label half-covered by the next
+   * Revenue bar -- and each label's center is clamped so the first
+   * and last labels never clip off the chart's edges. */
+  var labTxt = '';
+  function clampLabX(cx, txt, fs) {
+    var hw = String(txt).length * fs * 0.64 / 2 + 2;
+    var right = (mline ? w - padR : w) - hw;
+    return Math.min(Math.max(cx, hw), Math.max(hw, right));
   }
   // Negative bars carry their value label BELOW the bar; reserve enough
   // bottom room that it can never land on the axis labels (TSLA FCF
@@ -6799,7 +6813,7 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
     out += '<rect x="' + x.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bwid.toFixed(1) + '" height="' + Math.max(1.5, bot - top).toFixed(1) + '" rx="1.5" style="' + fill + '"/>';
     if ((pts.length - 1 - i) % labStride === 0) {
       var ly = p.value >= 0 ? top - 8 : bot + vfs + 3;
-      out += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-size="' + vfs + '" font-weight="800" style="fill:var(--chart-val)">' + esc(labs[i]) + '</text>';
+      labTxt += '<text x="' + clampLabX(x + bwid / 2, labs[i], vfs).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-size="' + vfs + '" font-weight="800" style="fill:var(--chart-val)">' + esc(labs[i]) + '</text>';
     }
     if (paired) {
       var pv = pair[i];
@@ -6809,8 +6823,8 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
       var pfill = 'fill:' + (pv >= 0 ? '#6e9bf5' : '#46649e') + (p.kind === 'est' ? ';opacity:.45' : '');
       out += '<rect x="' + px.toFixed(1) + '" y="' + ptop.toFixed(1) + '" width="' + pw.toFixed(1) + '" height="' + Math.max(1.5, pbot - ptop).toFixed(1) + '" rx="1.5" style="' + pfill + '"/>';
       if ((pts.length - 1 - i) % pairStride === 0 && labs2[i]) {
-        var ply = pv >= 0 ? ptop - 8 : pbot + vfs + 3;
-        out += '<text x="' + (px + pw / 2).toFixed(1) + '" y="' + ply.toFixed(1) + '" text-anchor="middle" font-size="' + vfs + '" font-weight="700" fill="#b9cff9">' + esc(labs2[i]) + '</text>';
+        var ply = pv >= 0 ? ptop - 8 : pbot + vfs2 + 3;
+        labTxt += '<text x="' + clampLabX(px + pw / 2, labs2[i], vfs2).toFixed(1) + '" y="' + ply.toFixed(1) + '" text-anchor="middle" font-size="' + vfs2 + '" font-weight="700" fill="#b9cff9">' + esc(labs2[i]) + '</text>';
       }
     }
     if (p.axis) {
@@ -6890,7 +6904,7 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
       out += '</g>';
     }
   }
-  return out + '</svg>';
+  return out + labTxt + '</svg>';
 }
 
 var QM_METRICS = {
