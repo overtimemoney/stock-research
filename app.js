@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261128231144';
+var APP_BUILD = 'stock-research-20261129035804';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -8315,7 +8315,7 @@ async function fetchWlValuation(T) {
  * are labelled partial, with the true scored count. */
 function wlValInner(v) {
   return 'Value <b style="color:hsl(' + Math.round(v.score * 1.2) + ', 78%, var(--val-l))">' + v.score + '</b>' +
-    (isNum(v.risk) ? ' \u00b7 Risk <b style="color:hsl(' + Math.round((100 - v.risk) * 1.2) + ', 78%, var(--val-l))">' + v.risk + '</b>' : '');
+    (isNum(v.risk) ? ' \u00b7 Safety <b style="color:hsl(' + Math.round((100 - v.risk) * 1.2) + ', 78%, var(--val-l))">' + (100 - v.risk) + '</b>' : '');
 }
 
 /* Second watchlist line (2026-11-10): the projected 4-year CAGR and
