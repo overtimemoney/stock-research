@@ -987,10 +987,9 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-reveal-big { font-size: 42px; text-align: center; margin: 0 0 12px; }
 .ob-setup-big { font-size: 42px; text-align: center; margin: 0 0 8px; }
 .ob-setup-line { font-size: 15.5px; font-weight: 700; line-height: 1.38; color: var(--ink2); text-align: center; margin: 0; }
-/* The final body flexes to fill the page so the actions block
- * (Enter the app + the start-choice row) can anchor at the bottom
- * on the shared --cta-bottom line, while the punchline and
- * disclaimer stay up under the chart. */
+/* The final body flexes to fill the page so Enter the app can
+ * anchor at the bottom on the shared --cta-bottom line, while
+ * the punchline and disclaimer stay up under the chart. */
 .ob-final-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .ob-h { font-size: 23px; line-height: 1.22; margin: 2px 0 6px; }
 .ob-context { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 8px; box-shadow: 0 2px 14px var(--shadow); }
@@ -1026,29 +1025,20 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 /* Final page (decluttered 2026-11-28 at Justin's word — "too many
  * words here"): the verdict banner and the tie-in line are GONE
  * (reveal 2 already delivered both ideas one screen earlier), so
- * the screen is chart -> punchline -> disclaimer -> CTA -> start
- * row. The chart card no longer flexes to fill: it takes a compact
+ * the screen is chart -> punchline -> disclaimer -> CTA. The
+ * chart card no longer flexes to fill: it takes a compact
  * fixed height (~55-65% of its old flexed height) so it stops
  * reading as a half-screen of mostly empty black. */
 #ob-page-final .ob-chart-card { flex: 0 0 auto; height: clamp(190px, 30vh, 270px); min-height: 0; }
 #ob-page-final .ob-punch { margin-bottom: 6px; }
-/* The auto top margin pushes the actions block (this CTA + the
- * start-choice row under it) down to the shared button anchor;
- * the row's own bottom margin (on .ob-start) sets the exact
- * offset, so the whole block moves as one. */
-#ob-cta { margin-top: auto; }
-/* Start-choice row (Adi check 3, 2026-11-24): a quiet alternative
- * under the primary CTA — where a first-run user chooses to enter
- * is remembered and steers their first return open too. Kept small
- * and muted so the final screen still fits one screen. */
-/* Bottom margin lands Enter the app on the shared anchor: below
- * the CTA's bottom edge sit this row's margin-top (10) + the row
- * itself (36) + this margin + .ob-scroll's bottom padding (8) —
- * 10 + 36 + (98 - 54) + 8 = 98 = --cta-bottom. */
-.ob-start { display: flex; align-items: center; gap: 8px; margin-top: 10px; margin-bottom: calc(var(--cta-bottom) - 54px); }
-.ob-start-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.ob-start-btn { flex: 1; min-height: 36px; padding: 6px 8px; font-size: 13px; font-weight: 700; color: var(--ink2); background: transparent; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.ob-start-btn:active { transform: scale(.97); }
+/* The auto top margin pushes the CTA down to the shared button
+ * anchor, and its own bottom margin sets the exact offset now
+ * that the CTA is the last element on the page (the start-choice
+ * row under it was removed 2026-11-29 at Justin's word — in the
+ * first-run flow all three choices funneled into the stock-pick
+ * grid anyway). Same formula as .ob-next: .ob-scroll's bottom
+ * padding (8) + this margin (98 - 8) = 98 = --cta-bottom. */
+#ob-cta { margin-top: auto; margin-bottom: calc(var(--cta-bottom) - 8px); }
 
 /* Get started welcome page (2026-11-28): the first-run front door.
  * Same full-screen layer treatment as the quiz (fixed, theme bg,

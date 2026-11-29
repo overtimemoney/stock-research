@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261129070929';
+var APP_BUILD = 'stock-research-20261129165222';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15111,12 +15111,16 @@ if (typeof document !== 'undefined' && document.getElementById) {
       overlay.hidden = true;
     }
     /* Leave the quiz into the app. choice: 'research' (the primary
-     * "Enter the app" CTA — today's behavior), 'top10' (Watchlist
-     * with the daily scan card) or 'market' (Market tab). A
-     * first-run (auto) choice is REMEMBERED in sr_start_v1 and also
-     * steers the first return open (initApp). A replay choice only
-     * navigates for this session — a preview must never overwrite
-     * a stored real choice. */
+     * "Enter the app" CTA — the only caller since the start-choice
+     * row was removed 2026-11-29), 'top10' (Watchlist with the
+     * daily scan card) or 'market' (Market tab). A first-run
+     * (auto) choice is REMEMBERED in sr_start_v1 and also steers
+     * the first return open (initApp); the 'top10'/'market'
+     * branches stay live for a stale stored choice from before
+     * the row's removal, and absent/'research' falls back to the
+     * default landing. A replay choice only navigates for this
+     * session — a preview must never overwrite a stored real
+     * choice. */
     function enterApp(choice) {
       var mode = quizMode;
       overlay.hidden = true;
@@ -15193,10 +15197,6 @@ if (typeof document !== 'undefined' && document.getElementById) {
     if (skipBtn) skipBtn.addEventListener('click', dismissQuiz);
     var ctaBtn = document.getElementById('ob-cta');
     if (ctaBtn) ctaBtn.addEventListener('click', finishQuiz);
-    var startTop10Btn = document.getElementById('ob-start-top10');
-    if (startTop10Btn) startTop10Btn.addEventListener('click', function () { enterApp('top10'); });
-    var startMarketBtn = document.getElementById('ob-start-market');
-    if (startMarketBtn) startMarketBtn.addEventListener('click', function () { enterApp('market'); });
     /* Setup and reveal pages move ONLY via their gold Next button. */
     [['ob-next-setup1', 'q1'], ['ob-next-reveal1', 'setup2'],
      ['ob-next-setup2', 'q2'], ['ob-next-reveal2', 'final']].forEach(function (pair) {
@@ -15980,8 +15980,17 @@ if (typeof document !== 'undefined' && document.getElementById) {
     releaseScroll();
     var choice = startChoice();
     try {
-      if (choice === 'top10') switchTab('watchlist');
-      else if (choice === 'market') switchTab('market');
+      if (choice === 'market') switchTab('market');
+      /* Skipper early win (Justin's approval, 2026-11-29): "I
+       * don't own any stocks yet" shouldn't deliver an empty first
+       * screen. When the scan has rendered real picks, land on
+       * the Watchlist view — the Top 10 scan card sits at its top
+       * and switchTab resets the scroll, so the #1 pick's score
+       * is on screen with no scrolling. If today's list hasn't
+       * loaded yet, keep the previous landing behavior rather
+       * than a card that only says "Preparing…". */
+      else if (document.querySelector('#scan-card .scan-row')) switchTab('watchlist');
+      else if (choice === 'top10') switchTab('watchlist');
     } catch (e) {}
     fireDone();
   }
