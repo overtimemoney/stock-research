@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261129165222';
+var APP_BUILD = 'stock-research-20261129184939';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3358,11 +3358,20 @@ function bindEpsChart(d) {
   if (!read || read.dataset.bound) return;
   read.dataset.bound = '1';
   var pts = epsPoints(d);
+  var openI = -1;
+  function clearEps() {
+    openI = -1;
+    wrap.querySelectorAll('.eps-bar.on').forEach(function (b) { b.classList.remove('on'); });
+    read.hidden = true;
+    read.innerHTML = '';
+  }
   wrap.querySelectorAll('.eps-hit').forEach(function (hit) {
     hit.addEventListener('click', function () {
       var i = +hit.getAttribute('data-i');
+      if (i === openI) { clearEps(); return; }
       var p = pts[i];
       if (!p) return;
+      openI = i;
       wrap.querySelectorAll('.eps-bar.on').forEach(function (b) { b.classList.remove('on'); });
       var bar = wrap.querySelector('.eps-bar[data-i="' + i + '"]');
       if (bar) bar.classList.add('on');
@@ -3378,6 +3387,12 @@ function bindEpsChart(d) {
       read.innerHTML = txt;
       read.hidden = false;
     });
+  });
+  var epsSec = read.parentElement;
+  if (epsSec) epsSec.addEventListener('click', function (e) {
+    if (openI < 0) return;
+    if (e.target && e.target.closest && e.target.closest('.eps-hit')) return;
+    clearEps();
   });
 }
 function bindPriceChart(d) {
@@ -3961,7 +3976,12 @@ function openProSheet() {
   body.innerHTML = proSheetHtml();
   var si = $('pro-signin'), ck = $('pro-check-btn');
   if (si) si.addEventListener('click', function () { closeProSheet(); showSigninSheet(); });
-  if (ck) ck.addEventListener('click', async function () { await refreshProStatus(); openProSheet(); });
+  if (ck) ck.addEventListener('click', async function () {
+    ck.disabled = true; ck.textContent = 'Checking\u2026';
+    await refreshProStatus();
+    window.__proCheckNote = srPro() ? '' : 'Checked just now \u2014 no Pro on this account yet.';
+    openProSheet();
+  });
   ov.hidden = false;
   setMainLock('pro', true);
 }
@@ -3981,7 +4001,8 @@ function proSheetHtml() {
   var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
   if (uid) {
     return inc + '<p class="fineprint">Pro is rolling out to beta accounts now. If your account has been granted access it switches on by itself — no code, no checkout yet.</p>' +
-      '<button type="button" class="btn-gold" id="pro-check-btn">Check again</button>';
+      '<button type="button" class="btn-gold" id="pro-check-btn">Check again</button>' +
+      (window.__proCheckNote ? '<p class="fineprint" id="pro-check-note">' + esc(window.__proCheckNote) + '</p>' : '');
   }
   return inc + '<p class="fineprint">Pro follows your account, not this device — sign in to use it.</p>' +
     '<button type="button" class="btn-gold" id="pro-signin">Sign in</button>';
