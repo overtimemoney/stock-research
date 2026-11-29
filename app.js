@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261129035804';
+var APP_BUILD = 'stock-research-20261129070256';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -21,7 +21,6 @@ function ico(paths, cls) {
   return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
 }
 var ICO_SPARK = '<path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z"/>';
-var ICO_REGEN = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
 var ICO_ALERT = '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>';
 var ICO_OKCIRCLE = '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>';
 var ICO_STAR = '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>';
@@ -4060,6 +4059,25 @@ function aiMetricsText(d) {
 function showSigninSheet() {
   var sh = $('signin-sheet');
   if (sh) sh.hidden = false;
+}
+/* The one road to the sign-in form (2026-11-29): Settings -> Cloud
+ * sync panel, scrolled to the form with the email field focused.
+ * Every Sign in button lands here -- before this, the sheet and the
+ * Account panel bounced the user back to the Account page, which
+ * has no form: an endless loop (Justin's report). The onboarding
+ * module's openSignIn walks the same road for its own prompt. */
+function goToSignInForm() {
+  switchTab('settings');
+  if (typeof window.setOpenPanel === 'function') window.setOpenPanel('panel-sync');
+  setTimeout(function () {
+    try {
+      var sec = document.getElementById('sync-section');
+      if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {}
+    setTimeout(function () {
+      try { var em = document.getElementById('sync-email'); if (em) em.focus(); } catch (e) {}
+    }, 400);
+  }, 80);
 }
 function swotPayload(d) {
   var payload = {
@@ -13438,7 +13456,7 @@ function initApp() {
     $('signin-sheet-close').addEventListener('click', function () { signinSheet.hidden = true; });
     $('signin-sheet-go').addEventListener('click', function () {
       signinSheet.hidden = true;
-      switchTab('settings');
+      goToSignInForm();
     });
   }
   /* A scroll gesture of the user's own cancels any pending
@@ -13768,7 +13786,7 @@ function initApp() {
     var uid = null;
     try { uid = window.srSyncUserId ? window.srSyncUserId() : null; } catch (e) {}
     if (uid) { var so = $('sync-signout'); if (so) so.click(); }
-    else showSigninSheet();
+    else goToSignInForm();
   });
   var acctProBtn = $('acct-pro-btn');
   if (acctProBtn) acctProBtn.addEventListener('click', function () { openProSheet(); });

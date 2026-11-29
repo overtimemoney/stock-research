@@ -54,6 +54,27 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Onboarding primary-button anchor (Justin's direction,
+   * 2026-11-29): the primary button's bottom edge sits EXACTLY
+   * this far above the viewport bottom on every onboarding screen
+   * — the welcome page's GET STARTED and every quiz Next / Enter
+   * the app — so the button never jumps as the flow advances.
+   * Measured on the welcome page in the harness at 390x844 and
+   * 402x874: GET STARTED's bottom edge renders 97.9px above the
+   * viewport bottom at both sizes (safe-area inset excluded; each
+   * overlay adds env(safe-area-inset-bottom) inside its own bottom
+   * padding, so the match holds on device too). Both overlays
+   * derive their bottom spacing from this ONE value — the welcome
+   * page subtracts --gs-under-btn, the quiz subtracts its own
+   * fixed pieces — so the positions can't drift apart. */
+  --cta-bottom: 98px;
+  /* Welcome only: the stack rendered under GET STARTED — actions
+   * gap 6 + sign-in row 40 + beta margin-top 10 + beta text 31.9
+   * (two lines at the reference widths) = 87.9 ≈ 88. .gs-inner's
+   * bottom padding is the anchor minus this stack, which works out
+   * to the page's original 10px: the welcome page does not move,
+   * its button is on the anchor by construction. */
+  --gs-under-btn: 88px;
 }
 :root[data-theme="dark"] {
   --ink: #f4efe3;
@@ -954,14 +975,23 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 #ob-page-final { padding-top: 0; }
 .ob-page[hidden] { display: none; }
 .ob-page-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; }
-.ob-next { flex: 0 0 auto; }
+/* Raised onto the shared button anchor (--cta-bottom, see :root):
+ * the Next button's bottom edge must land exactly where the
+ * welcome page's GET STARTED sits. .ob-scroll's bottom padding
+ * contributes the first 8px, so the margin supplies the rest —
+ * 8 + (98 - 8) = 98 = the anchor. */
+.ob-next { flex: 0 0 auto; margin-bottom: calc(var(--cta-bottom) - 8px); }
 .ob-verdict { font-size: 22px; font-weight: 900; text-align: center; margin: 0 0 4px; }
 .ob-verdict.good { color: var(--good); }
 .ob-picked { font-size: 14px; font-weight: 700; color: var(--muted); text-align: center; margin: 0 0 10px; }
 .ob-reveal-big { font-size: 42px; text-align: center; margin: 0 0 12px; }
 .ob-setup-big { font-size: 42px; text-align: center; margin: 0 0 8px; }
 .ob-setup-line { font-size: 15.5px; font-weight: 700; line-height: 1.38; color: var(--ink2); text-align: center; margin: 0; }
-.ob-final-body { flex: 0 0 auto; }
+/* The final body flexes to fill the page so the actions block
+ * (Enter the app + the start-choice row) can anchor at the bottom
+ * on the shared --cta-bottom line, while the punchline and
+ * disclaimer stay up under the chart. */
+.ob-final-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .ob-h { font-size: 23px; line-height: 1.22; margin: 2px 0 6px; }
 .ob-context { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 8px; box-shadow: 0 2px 14px var(--shadow); }
 .ob-context p { margin: 0; font-size: 13.5px; line-height: 1.42; color: var(--ink2); }
@@ -1002,11 +1032,20 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
  * reading as a half-screen of mostly empty black. */
 #ob-page-final .ob-chart-card { flex: 0 0 auto; height: clamp(190px, 30vh, 270px); min-height: 0; }
 #ob-page-final .ob-punch { margin-bottom: 6px; }
+/* The auto top margin pushes the actions block (this CTA + the
+ * start-choice row under it) down to the shared button anchor;
+ * the row's own bottom margin (on .ob-start) sets the exact
+ * offset, so the whole block moves as one. */
+#ob-cta { margin-top: auto; }
 /* Start-choice row (Adi check 3, 2026-11-24): a quiet alternative
  * under the primary CTA — where a first-run user chooses to enter
  * is remembered and steers their first return open too. Kept small
  * and muted so the final screen still fits one screen. */
-.ob-start { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+/* Bottom margin lands Enter the app on the shared anchor: below
+ * the CTA's bottom edge sit this row's margin-top (10) + the row
+ * itself (36) + this margin + .ob-scroll's bottom padding (8) —
+ * 10 + 36 + (98 - 54) + 8 = 98 = --cta-bottom. */
+.ob-start { display: flex; align-items: center; gap: 8px; margin-top: 10px; margin-bottom: calc(var(--cta-bottom) - 54px); }
 .ob-start-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .ob-start-btn { flex: 1; min-height: 36px; padding: 6px 8px; font-size: 13px; font-weight: 700; color: var(--ink2); background: transparent; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .ob-start-btn:active { transform: scale(.97); }
@@ -1019,7 +1058,7 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
  * shared vars; the mark itself is always the gold splash SVG. */
 .gs-overlay { position: fixed; inset: 0; z-index: 205; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); max-height: 100dvh; }
 .gs-overlay[hidden] { display: none; }
-.gs-inner { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: none; padding: calc(24px + env(safe-area-inset-top)) 22px calc(10px + env(safe-area-inset-bottom)); }
+.gs-inner { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: none; padding: calc(24px + env(safe-area-inset-top)) 22px calc(var(--cta-bottom) - var(--gs-under-btn) + env(safe-area-inset-bottom)); }
 .gs-brand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 4vh 0 26px; }
 .gs-wordmark { color: var(--gold); font-size: 14px; font-weight: 700; letter-spacing: .38em; margin-right: -.38em; }
 .gs-h { font-size: 25px; line-height: 1.24; font-weight: 900; letter-spacing: -.01em; text-align: center; margin: 0 0 12px; }
