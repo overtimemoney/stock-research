@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261130023320';
+var APP_BUILD = 'stock-research-20261130023653';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -429,6 +429,7 @@ async function fetchStock(ticker, opts) {
   }
   var d = { ticker: T, sources: [], errors: [] };
   FIRST_ROUTE = null;
+  var stepDone = function (id) { if (opts.onStep) { try { opts.onStep(id); } catch (e) {} } };
 
   // --- Finviz: fundamentals workhorse ---
   var srcFinviz = async function () { try {
@@ -830,7 +831,9 @@ async function fetchStock(ticker, opts) {
   // Fast stage: the four small JSON sources in parallel. Finviz (a huge
   // HTML page through a relay) runs after, so price/chart/EPS render
   // immediately and valuation details fill in when they land.
-  await Promise.all([srcNasdaqInfo(), srcNasdaqSummary(), srcNasdaqForecast(), srcYahoo()]);
+  var pPrice = Promise.all([srcNasdaqInfo(), srcYahoo()]).then(function () { stepDone('price'); });
+  var pFcst = srcNasdaqForecast().then(function () { stepDone('forecasts'); });
+  await Promise.all([pPrice, srcNasdaqSummary(), pFcst]);
   deriveValues(d);
   if (opts.onStage && (isNum(d.price) || isNum(d.marketCap))) {
     d.partial = true;
@@ -851,12 +854,16 @@ async function fetchStock(ticker, opts) {
   var settleWithin = function (p, ms) {
     return Promise.race([p, new Promise(function (resolve) { setTimeout(resolve, ms); })]);
   };
-  await settleWithin(Promise.all([
+  var pFin = Promise.all([
     settleWithin(srcFinviz(), 30000), settleWithin(srcSurprise(), 15000),
+    settleWithin(srcYearly(), 35000)
+  ]).then(function () { stepDone('financials'); });
+  var pBiz = Promise.all([
     settleWithin(srcRevPath(), 30000), settleWithin(srcAbout(), 30000),
-    settleWithin(srcCeo(), 50000), settleWithin(srcYearly(), 35000),
+    settleWithin(srcCeo(), 50000),
     settleWithin(srcBiz(), 70000), settleWithin(srcMoatTam(), 70000)
-  ]), 60000);
+  ]).then(function () { stepDone('business'); });
+  await settleWithin(Promise.all([pFin, pBiz]), 60000);
   deriveValues(d);
   d.partial = false;
 
@@ -907,6 +914,7 @@ async function fetchStock(ticker, opts) {
   }
   cache[T] = { ts: Date.now(), data: d };
   lsSet(CACHE_KEY, cache);
+  stepDone('scoring');
   return d;
 }
 
@@ -4172,7 +4180,7 @@ async function loadDeepSwot(d) {
     swotFetch(d); /* fire-and-forget: gets the shared copy written */
     return;
   }
-  zone.innerHTML = sklSwotHtml();
+  zone.innerHTML = workNoteHtml('Writing the deep dive', 'Reading the latest annual report and checking the numbers first. The first write can take up to a minute — after that it opens instantly for everyone.') + sklSwotHtml();
   var data = await swotFetch(d);
   var z = $('ai-swot-zone');
   if (!z) return;
@@ -4712,7 +4720,9 @@ function renderScorecard(d) {
   html += similarSectionHtml(d.ticker);
 
   var when = d.fetchedAt ? new Date(d.fetchedAt).toLocaleString() : '';
-  if (d.partial) html += '<div class="alert warn">Fast data is in — still pulling valuation details (forward P/E, PEG, margins)… the score updates when they land.</div>';
+  if (d.partial) html += (scSteps && scSteps.T === d.ticker)
+    ? '<div class="alert warn ws-banner" data-ws-host="banner">' + scStepsBannerHtml() + '</div>'
+    : '<div class="alert warn">Fast data is in — still pulling valuation details (forward P/E, PEG, margins)… the score updates when they land.</div>';
   html += '<p class="src-line">Sources: ' + esc(d.sources.join(', ') || '—') + ' · Fetched ' + esc(when) + (d.fromCache ? ' (cached, ≤15 min old)' : '') +
     (d.route ? ' · Route: ' + esc(d.route === 'public relay' ? 'public relay (backup)' : d.route) : '') +
     '. Figures can differ slightly between sources and from your broker. Research tool, not financial advice.</p>';
@@ -5106,7 +5116,7 @@ function scSkeletonHtml() {
     '<div class="skl skl-banner"></div><div class="skl skl-banner"></div></div>';
 }
 function mktSkeletonHtml() {
-  var p = '<div class="skl-wrap" aria-hidden="true">';
+  var p = '<div class="ws-mktcap">Pulling the latest market numbers — prices, interest rates, and investor sentiment.</div><div class="skl-wrap" aria-hidden="true">';
   for (var i = 0; i < 3; i++) {
     p += '<div class="skl skl-mktname"></div><div class="skl skl-mktval"></div><div class="skl skl-mktchart"></div>';
   }
@@ -5137,6 +5147,66 @@ function sklHoldersHtml() {
   var p = '<div class="skl-wrap" aria-hidden="true">';
   for (var i = 0; i < 5; i++) p += '<div class="skl skl-holdrow"></div>';
   return p + '</div>';
+}
+
+/* Labor-illusion pass (2026-11-29, Justin's direction from the
+ * Harvard labor-illusion breakdown): where a wait has real stages,
+ * show the work -- named steps in plain words, ticked off in order
+ * as each stage actually finishes -- instead of a mute skeleton.
+ * The steps are driven by the real source promises in fetchStock;
+ * a step never ticks before its work settles (the display only
+ * buffers ticks into reading order). Where the wait is a single
+ * server-side job (a written summary being generated), a work note
+ * names the job in plain words rather than faking a sequence. */
+var SC_STEP_DEFS = [
+  { id: 'price', label: 'Getting the latest price', short: 'Price' },
+  { id: 'forecasts', label: 'Reading analyst forecasts', short: 'Forecasts' },
+  { id: 'financials', label: 'Checking the financials', short: 'Financials' },
+  { id: 'business', label: 'Looking into the business and its rivals', short: 'The business' },
+  { id: 'scoring', label: 'Scoring value and safety', short: 'Scoring' }
+];
+var scSteps = null;
+function scStepsStart(T) { scSteps = { T: T, settled: {} }; }
+function scStepsReset() { if (scSteps) { scSteps.settled = {}; paintScSteps(); } }
+function scStepsEnd() { scSteps = null; }
+function scStepDone(id) { if (!scSteps || scSteps.settled[id]) return; scSteps.settled[id] = true; paintScSteps(); }
+function scStepStates() {
+  var out = [], seenActive = false;
+  for (var i = 0; i < SC_STEP_DEFS.length; i++) {
+    var done = true;
+    for (var j = 0; j <= i; j++) { if (!scSteps.settled[SC_STEP_DEFS[j].id]) { done = false; break; } }
+    var active = !done && !seenActive;
+    if (active) seenActive = true;
+    out.push({ id: SC_STEP_DEFS[i].id, label: SC_STEP_DEFS[i].label, short: SC_STEP_DEFS[i].short, done: done, active: active });
+  }
+  return out;
+}
+var WS_CHECK_SVG = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 6.4 4.7 9 10 3.2" fill="none" stroke="#141414" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function scStepsPanelHtml() {
+  if (!scSteps) return '';
+  var rows = scStepStates().map(function (st) {
+    return '<div class="ws-step' + (st.done ? ' done' : st.active ? ' active' : '') + '">' +
+      '<span class="ws-ic">' + (st.done ? WS_CHECK_SVG : '') + '</span>' +
+      '<span class="ws-lb">' + st.label + '</span></div>';
+  }).join('');
+  return '<div class="ws-panel" data-ws-host="panel"><div class="ws-title">Checking ' + esc(scSteps.T) + '</div>' + rows + '</div>';
+}
+function scStepsBannerHtml() {
+  if (!scSteps) return '';
+  return scStepStates().map(function (st) {
+    return '<span class="ws-b' + (st.done ? ' done' : st.active ? ' active' : '') + '">' + (st.done ? '✓ ' : '') + st.short + '</span>';
+  }).join('<span class="ws-sep"> · </span>');
+}
+function paintScSteps() {
+  if (!scSteps) return;
+  var panels = document.querySelectorAll('[data-ws-host="panel"]');
+  for (var i = 0; i < panels.length; i++) panels[i].outerHTML = scStepsPanelHtml();
+  var banners = document.querySelectorAll('[data-ws-host="banner"]');
+  for (var j = 0; j < banners.length; j++) banners[j].innerHTML = scStepsBannerHtml();
+}
+function workNoteHtml(title, sub) {
+  return '<div class="ws-note"><span class="ws-pulse"></span><div><div class="ws-note-t">' + title + '</div>' +
+    (sub ? '<div class="ws-note-s">' + sub + '</div>' : '') + '</div></div>';
 }
 
 async function runSearch(ticker, fresh) {
@@ -5177,7 +5247,8 @@ async function runSearch(ticker, fresh) {
     try {
       var srEl = $('score-result');
       if (srEl) {
-        srEl.innerHTML = scSkeletonHtml();
+        scStepsStart(T);
+        srEl.innerHTML = scStepsPanelHtml();
         var seEl = $('score-empty');
         if (seEl) seEl.style.display = 'none';
       }
@@ -5187,16 +5258,19 @@ async function runSearch(ticker, fresh) {
   // than erroring on the first bad wave, retry the whole lookup a few
   // times with pauses — most waves clear within a minute.
   for (var attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) scStepsReset();
     try {
-      var d = await fetchStock(T, { fresh: !!fresh, onStage: function (interim) {
+      var d = await fetchStock(T, { fresh: !!fresh, onStep: function (id) { scStepDone(id); }, onStage: function (interim) {
         status.innerHTML = sklStatusHtml();
         renderScorecard(interim);
       } });
       status.textContent = '';
       renderScorecard(d);
+      scStepsEnd();
       return;
     } catch (e) {
       if (attempt >= 3) {
+        scStepsEnd();
         status.className = 'status err';
         /* If the skeleton is still up (nothing ever painted), put the
          * empty state back so the tab is not left showing ghosts. */
@@ -11425,7 +11499,7 @@ async function loadTxSummary(T, Q) {
     bindProLock(zone);
     return;
   }
-  zone.innerHTML = sklLinesHtml(3);
+  zone.innerHTML = workNoteHtml('Writing the call summary', 'Reading the full earnings call first — what happened, the outlook, and the watch-outs. The first write can take up to a minute.') + sklLinesHtml(3);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
     var r = await fetch(TXSUM_URL + '?t=' + encodeURIComponent(T) + (Q ? '&q=' + encodeURIComponent(Q) : '') + (uid ? '&u=' + encodeURIComponent(uid) : ''));
@@ -11553,7 +11627,7 @@ async function loadFilSummary(T) {
     bindProLock(zone);
     return;
   }
-  zone.innerHTML = sklLinesHtml(3);
+  zone.innerHTML = workNoteHtml('Writing the filing summary', 'Reading the newest annual or quarterly report first — what changed, the numbers that matter, and the watch-outs. The first write can take up to a minute.') + sklLinesHtml(3);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
     var r = await fetch(FILSUM_URL + '?t=' + encodeURIComponent(T) + (uid ? '&u=' + encodeURIComponent(uid) : ''));

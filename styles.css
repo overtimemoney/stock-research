@@ -1277,6 +1277,31 @@ table.factors .info-row .info-text.open { max-height: 900px; }
 .skl-holdrow { width: 100%; height: 34px; }
 .skl-qmchart { width: 100%; height: 74px; margin: 2px 0 4px; }
 
+/* Labor-illusion pass (2026-11-29): real-work steps on the scorecard
+ * cold load, and named work notes where a single server-side job is
+ * the wait. Gold checks tick in order; the active step pulses. */
+.ws-panel { padding: 18px 2px 6px; }
+.ws-title { font-size: 19px; font-weight: 700; margin-bottom: 12px; }
+.ws-step { display: flex; align-items: center; gap: 11px; padding: 7px 0; color: var(--muted); }
+.ws-step .ws-lb { font-size: 14.5px; font-weight: 600; }
+.ws-step .ws-ic { width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
+.ws-step.done { color: var(--text); }
+.ws-step.done .ws-ic { background: var(--gold); border-color: var(--gold); }
+.ws-step.active { color: var(--text); }
+.ws-step.active .ws-ic { border-color: var(--gold); }
+.ws-step.active .ws-ic::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: ws-pulse 1.1s ease-in-out infinite; }
+@keyframes ws-pulse { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ws-step.active .ws-ic::after, .ws-note .ws-pulse { animation: none; } }
+.ws-banner { font-size: 12.5px; }
+.ws-b { opacity: .55; font-weight: 600; }
+.ws-b.done { opacity: 1; color: var(--gold-deep); }
+.ws-b.active { opacity: 1; font-weight: 700; }
+.ws-note { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0 10px; }
+.ws-note .ws-pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); flex: none; margin-top: 5px; animation: ws-pulse 1.1s ease-in-out infinite; }
+.ws-note-t { font-size: 14px; font-weight: 700; }
+.ws-note-s { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+.ws-mktcap { font-size: 13px; color: var(--muted); font-weight: 600; padding: 10px 0 2px; }
+
 /* Tap feedback for the tappables that lacked it: the press should
  * register instantly, before anything loads. */
 .tabbar button { transition: transform .18s var(--ease-out); }
