@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261129204339';
+var APP_BUILD = 'stock-research-20261130013418';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5471,8 +5471,11 @@ function pjTrendGrowthAt(series, stepsAhead) {
    * analyst path's own deceleration -- peak pace vs final pace over
    * the positive-to-positive steps (the series is built that way).
    * When the final year still runs at half the peak pace or better,
-   * or the peak never topped 20%/yr, there is no fade and the rate
-   * holds flat. When the path decelerates hard, the fade slides
+   * the deep curve stays out of it -- but any end-of-path slowdown
+   * still fades proportionally (Justin's rule, 2026-11-29: last
+   * year slower than the year before -> the invented years keep
+   * slowing at that same proportion), so the rate holds flat only
+   * when the path ends steady. When the path decelerates hard, the fade slides
    * toward the same 0.50 floor at the same 1.25 slope as the exit
    * P/E's slowdown factor, and it compounds: each added year
    * multiplies the rate by the fade again, so a fading grower keeps
@@ -5494,15 +5497,31 @@ function pjTrendGrowthAt(series, stepsAhead) {
  * trigger and curve identical to pjExitSlow inside pjComputeExitPe
  * (at least 2 steps, peak pace above 20%/yr, final pace under half
  * the peak, 0.50 floor, 1.25 slope). If the floor or slope ever
- * moves, move it in both places. */
+ * moves, move it in both places. The proportional-slowdown term
+ * inside is extrapolation-only (2026-11-29) and has no pjExitSlow
+ * twin. */
 function pjExtrapFade(series) {
   if (!series || series.length < 2) return 1;
   var peak = Math.max.apply(null, series);
   var gLast = series[series.length - 1];
-  if (!(peak > 20) || !(gLast < peak / 2)) return 1;
-  var ratio = Math.max(0, gLast / peak);
-  if (ratio <= 0.1) return 0.5;
-  return 0.5 + (ratio - 0.1) * 1.25;
+  var fade = 1;
+  if (peak > 20 && gLast < peak / 2) {
+    var ratio = Math.max(0, gLast / peak);
+    fade = ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25;
+  }
+  /* Any end-of-path slowdown fades too (Justin's rule, 2026-11-29):
+   * when the last analyst year grew slower than the year before it,
+   * the invented years keep slowing at that same proportion
+   * (gLast / gPrev) -- MRVL's 100% -> 85.5% was the case: the deep
+   * curve above never fired, so 85.5% repeated verbatim into the
+   * invented year. Needs both paces positive; from a zero or
+   * negative base the proportion has no meaning. The smaller
+   * factor wins, like the jump fade alongside it. */
+  var gPrev = series[series.length - 2];
+  if (isNum(gPrev) && isNum(gLast) && gPrev > 0 && gLast > 0 && gLast < gPrev) {
+    fade = Math.min(fade, gLast / gPrev);
+  }
+  return fade;
 }
 
 /* Jump fade (Justin's rule, 2026-11-21, replacing the same-day
