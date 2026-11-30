@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261130013418';
+var APP_BUILD = 'stock-research-20261130023320';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -331,8 +331,15 @@ function fillFromFinviz(d, fvHtml) {
   d.price = parseNum(p['Price']);
   d.marketCap = parseCapStr(p['Market Cap']);
   d.pe = parseNum(p['P/E']);
-  d.forwardPE = parseNum(p['Forward P/E']);
-  if (isNum(d.forwardPE)) d.forwardPECalc = false;
+  /* Finviz's published Forward P/E rides in its own field: when a
+   * Nasdaq forecast path exists, deriveValues recomputes forward
+   * P/E from that path instead (Justin's source-consistency call,
+   * 2026-11-29 -- Finviz's cell implied $7.30 of next-year EPS for
+   * MRVL against Nasdaq's $6.08 for the same year, a 20% gap that
+   * also flipped the displayed multiple mid-load). Finviz's number
+   * stays the fallback for stocks with no Nasdaq path. */
+  d.forwardPEFv = parseNum(p['Forward P/E']);
+  if (isNum(d.forwardPEFv) && !isNum(d.forwardPE)) { d.forwardPE = d.forwardPEFv; d.forwardPECalc = false; }
   d.peg = parseNum(p['PEG']);
   if (isNum(d.peg)) d.pegCalc = false;
   d.ps = parseNum(p['P/S']);
@@ -874,13 +881,18 @@ async function fetchStock(ticker, opts) {
   } else {
     d.epsGrowthNextY = null;
   }
-  // Forward P/E fallback: price / next fiscal year's consensus EPS
-  // (labelled calc.) -- the Nasdaq FY pair, same source as the EPS
-  // growth factor above, so the calculated values tie out. Finviz's
-  // own EPS-next-Y figure is the last resort.
-  if (!isNum(d.forwardPE) && isNum(d.price)) {
-    var fyEps = (f1 && isNum(f1.eps)) ? f1.eps : (nextFY ? nextFY.eps : (isNum(d.epsNextY) ? d.epsNextY : null));
-    if (isNum(fyEps) && fyEps > 0) { d.forwardPE = d.price / fyEps; d.forwardPECalc = true; }
+  // Forward P/E (precedence set 2026-11-29): when a Nasdaq forecast
+  // path exists, forward P/E is ALWAYS price / the path's next full
+  // fiscal year (labelled calc.) -- the same source as the EPS
+  // growth factor above and the Projection Builder, so every
+  // forward number in the app ties out. Finviz's published cell
+  // (d.forwardPEFv) is the fallback when there is no path; its own
+  // EPS-next-Y figure is the last resort.
+  if (isNum(d.price)) {
+    var pathEps = (f1 && isNum(f1.eps)) ? f1.eps : (nextFY && isNum(nextFY.eps) ? nextFY.eps : null);
+    if (isNum(pathEps) && pathEps > 0) { d.forwardPE = d.price / pathEps; d.forwardPECalc = true; }
+    else if (!isNum(d.forwardPE) && isNum(d.forwardPEFv)) { d.forwardPE = d.forwardPEFv; d.forwardPECalc = false; }
+    else if (!isNum(d.forwardPE) && isNum(d.epsNextY) && d.epsNextY > 0) { d.forwardPE = d.price / d.epsNextY; d.forwardPECalc = true; }
   }
   // PEG fallback: forward P/E / next-year EPS growth % (labelled calc.)
   if (!isNum(d.peg) && isNum(d.forwardPE) && isNum(d.epsGrowthNextY) && d.epsGrowthNextY > 0) {
