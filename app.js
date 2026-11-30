@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261130023653';
+var APP_BUILD = 'stock-research-20261130031309';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -16342,7 +16342,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
     try { wlCount = getWatchlist().length; } catch (e) {}
     if (state.screen === 0) {
       h = head('Why Mispriced', true) +
-        '<h2 class="fr-h">The gap is the whole game.</h2>' +
+        '<h2 class="fr-h">5% more a year = $8.02 million more.</h2>' +
         '<div class="tg-chart-card">' + chartSvg() + '</div>' +
         '<p class="fr-sub">Same $500 a month, same 40 years. The only difference is knowing what to buy \u2014 and what not to buy. That\u2019s the check Mispriced runs on every stock.' +
         (wlCount ? ' Your ' + wlCount + ' stocks are already scored and waiting in your watchlist.' : '') + '</p>' +
@@ -16350,24 +16350,24 @@ if (typeof document !== 'undefined' && document.getElementById) {
     } else if (state.screen === 1) {
       h = head('Your free trial', true) +
         '<div class="tg-big">\u2728</div>' +
-        '<h2 class="fr-h tg-center">7 days free so everyone can try Mispriced.</h2>' +
+        '<h2 class="fr-h tg-center">Try everything free for 7 days.</h2>' +
         '<p class="fr-sub tg-center">Full access from minute one \u2014 every score, scan and projection. No card today.</p>' +
         foot('Continue');
     } else if (state.screen === 2) {
       h = head('No surprises', true) +
         '<div class="tg-big"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="var(--gold-deep)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div>' +
         '<h2 class="fr-h tg-center">We\u2019ll email you before your trial ends.</h2>' +
-        '<p class="fr-sub tg-center">On day 5 \u2014 two days before anything is due \u2014 so a charge never sneaks up on you.</p>' +
+        '<p class="fr-sub tg-center">On day 5 \u2014 two days before your first charge \u2014 so it never sneaks up on you.</p>' +
         foot('Continue');
     } else if (state.screen === 3) {
       var cd = fmtDate(chargeTs());
       var gd = fmtDate(chargeTs() + 30 * DAY);
       h = head('How it works', true) +
-        '<h2 class="fr-h">Understand how your 7 days free works</h2>' +
+        '<h2 class="fr-h">How your 7-day free trial works</h2>' +
         '<div class="tg-tl">' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><div class="tg-tl-t">Today \u2014 your trial starts</div><div class="tg-tl-d">Full access unlocks: every score, scan, projection and Pro analysis.</div></div></div>' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div><div><div class="tg-tl-t">Day 5 \u2014 a reminder lands</div><div class="tg-tl-d">We\u2019ll email you before your trial ends.</div></div></div>' +
-        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><div><div class="tg-tl-t">' + esc(cd) + ' \u2014 first charge</div><div class="tg-tl-d">You\u2019ll be charged on ' + esc(cd) + ' unless you cancel anytime before.</div></div></div>' +
+        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><div><div class="tg-tl-t">' + esc(cd) + ' \u2014 first charge</div><div class="tg-tl-d">You\u2019ll be charged on ' + esc(cd) + ' unless you cancel before then.</div></div></div>' +
         '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg></div><div><div class="tg-tl-t">' + esc(gd) + ' \u2014 guarantee window ends</div><div class="tg-tl-d">Any time in the first 30 days after your first charge, a full refund is yours \u2014 no questions asked.</div></div></div>' +
         '</div>' +
         foot('Continue');
@@ -16814,7 +16814,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
         id: 'top10', tab: 'watchlist',
         anchor: function () { return document.querySelector('#scan-card .scan-card'); },
         title: 'Your daily Top 10',
-        body: 'This card ranks the whole market every day \u2014 the Top 10 value-and-safety picks, refreshed each morning.'
+        body: 'This card ranks 5,500+ stocks every day \u2014 the Top 10 value-and-safety picks, refreshed each morning.'
       });
     }
     if (wl.length) {
