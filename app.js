@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261130041218';
+var APP_BUILD = 'stock-research-20261130042950';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -96,6 +96,9 @@ function lsSet(key, val) {
 var RELAYS = [
   // The user's own Cloudflare Worker relay (deployed 2026-10-24) — first
   // route: fast and reliable. The free public relays below stay as backup.
+  function (u) { return 'https://api.mispricedstocks.app/?url=' + encodeURIComponent(u); },
+  // Same Worker on its workers.dev hostname — kept in the race as a
+  // fallback in case the custom domain ever has a DNS/cert hiccup.
   function (u) { return 'https://stock-research-relay.supplessayings-6e6.workers.dev/?url=' + encodeURIComponent(u); },
   function (u) { return 'https://api.cors.lol/?url=' + encodeURIComponent(u); }
   /* codetabs and corsproxy.io were dropped 2026-11-10: codetabs
@@ -1465,7 +1468,7 @@ async function ceoSinceFromWikidata(companyName, ceoName) {
     return { y: parseInt(mm[1], 10), m: (mon >= 1 && mon <= 12) ? mon - 1 : null };
   } catch (e) { return null; }
 }
-var CEO_DB_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/ceo-db';
+var CEO_DB_URL = 'https://api.mispricedstocks.app/ceo-db';
 async function ceoDbFetch(T) {
   try {
     var r = await fetch(CEO_DB_URL + '?t=' + encodeURIComponent(T));
@@ -2204,14 +2207,14 @@ async function pjEnsurePeMed(d) {
   }
   if (!c.map) {
     try {
-      var r = await fetch('https://stock-research-relay.supplessayings-6e6.workers.dev/sector-pe');
+      var r = await fetch('https://api.mispricedstocks.app/sector-pe');
       if (r && r.ok) { var j = await r.json(); if (j && j.ind) { c.map = j.ind; save(); } }
     } catch (e) {}
     if (d.industry && c.map && isNum(c.map[d.industry])) { d.peMed = c.map[d.industry]; d.peMedInd = d.industry; return; }
   }
   if (T) {
     try {
-      var r2 = await fetch('https://stock-research-relay.supplessayings-6e6.workers.dev/sector-pe?t=' + encodeURIComponent(T));
+      var r2 = await fetch('https://api.mispricedstocks.app/sector-pe?t=' + encodeURIComponent(T));
       if (r2 && r2.ok) {
         var j2 = await r2.json();
         var bt = j2 && j2.byTicker ? j2.byTicker[T] : null;
@@ -3963,12 +3966,12 @@ function swotBox(letter, title, items, cls) {
  * returns the text only to Pro accounts, so this side only ever
  * renders what it was given. Pro state is asked of the Worker
  * (/pro-check) at sign-in and cached on-device (sr_pro_v1). */
-var AI_SWOT_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/swot';
-var BIZ_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/bizmodel';
-var TX_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/av-transcript';
-var TXSUM_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/tx-summary';
-var FILSUM_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/filing-summary';
-var PRO_CHECK_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/pro-check';
+var AI_SWOT_URL = 'https://api.mispricedstocks.app/swot';
+var BIZ_URL = 'https://api.mispricedstocks.app/bizmodel';
+var TX_URL = 'https://api.mispricedstocks.app/av-transcript';
+var TXSUM_URL = 'https://api.mispricedstocks.app/tx-summary';
+var FILSUM_URL = 'https://api.mispricedstocks.app/filing-summary';
+var PRO_CHECK_URL = 'https://api.mispricedstocks.app/pro-check';
 var PRO_KEY = 'sr_pro_v1';
 function srPro() { var p = lsGet(PRO_KEY, null); return !!(p && p.pro); }
 async function refreshProStatus() {
@@ -4027,13 +4030,13 @@ function proSheetHtml() {
   return inc + '<p class="fineprint">Pro follows your account, not this device — sign in to use it.</p>' +
     '<button type="button" class="btn-gold" id="pro-signin">Sign in</button>';
 }
-var MOAT_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/moat';
-var TAM_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/tam';
-var COMP_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/comp';
+var MOAT_URL = 'https://api.mispricedstocks.app/moat';
+var TAM_URL = 'https://api.mispricedstocks.app/tam';
+var COMP_URL = 'https://api.mispricedstocks.app/comp';
 var MOAT_KEY = 'sr_moat_v2';
 var COMP_KEY = 'sr_comp_v1';
 var TAM_KEY = 'sr_tam_v1';
-var CEOPREV_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/ceoprev';
+var CEOPREV_URL = 'https://api.mispricedstocks.app/ceoprev';
 /* Previous-experience extraction lives in the Worker (grounded in
  * the Wikipedia article text the CEO hunt already fetched; shared
  * 30-day cache there). Returns {pr, pg} or null. */
@@ -4055,8 +4058,8 @@ async function ceoPrevFor(name, company, extract) {
   return null;
 }
 var BIZ_KEY = 'sr_biz_v4';
-var SCAN_SHARED_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/scan';
-var AI_SWOT_CACHE_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/swot-cache';
+var SCAN_SHARED_URL = 'https://api.mispricedstocks.app/scan';
+var AI_SWOT_CACHE_URL = 'https://api.mispricedstocks.app/swot-cache';
 var AI_SWOT_KEY = 'sr_aiswot_v1';
 
 function aiMetricsText(d) {
@@ -4203,7 +4206,7 @@ async function loadScoreHistory(d) {
   if (!$('sc-hist-v') && !$('sc-hist-s')) return;
   var data = null;
   try {
-    var resp = await fetch('https://stock-research-relay.supplessayings-6e6.workers.dev/score-history?ticker=' + encodeURIComponent(d.ticker));
+    var resp = await fetch('https://api.mispricedstocks.app/score-history?ticker=' + encodeURIComponent(d.ticker));
     if (resp && resp.ok) data = await resp.json();
   } catch (e) {}
   if (!data || !Array.isArray(data.series) || !data.series.length) return;
@@ -6228,7 +6231,7 @@ function qmNextQLabels(lastLabel, n) {
  * key and caches hard (its free tier is 25 calls/day across everyone),
  * so the app just asks the Worker. Returns the same shape
  * parseSAQuarterly produces, or null. */
-var AV_STMT_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/av-stmt';
+var AV_STMT_URL = 'https://api.mispricedstocks.app/av-stmt';
 async function fetchAvFallback(T, yearly) {
   try {
     var ctl = ('AbortController' in window) ? new AbortController() : null;
@@ -7089,7 +7092,7 @@ var QM_MEANS = {
  * above), and Values / Growth / % of revenue views for the standard
  * metrics. Special metrics load lazily into qmStore slots and render
  * through their own paths; the freq toggle does not apply to them. */
-var SEGMENTS_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/segments';
+var SEGMENTS_URL = 'https://api.mispricedstocks.app/segments';
 var qmView = 'values';
 var qmGLine = false;
 var qmPair = true;
@@ -8644,8 +8647,8 @@ async function fetchWlProjCagr(T) {
  * stored yet. On-device computation still fills any gaps. */
 var WLREG_ID_KEY = 'sr_wlreg_id_v1';
 var WLREG_HASH_KEY = 'sr_wlreg_hash_v1';
-var WLCAGR_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/wl-cagr';
-var WLREG_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/wl-reg';
+var WLCAGR_URL = 'https://api.mispricedstocks.app/wl-cagr';
+var WLREG_URL = 'https://api.mispricedstocks.app/wl-reg';
 function wlRegId() {
   var id = lsGet(WLREG_ID_KEY, null);
   if (!id) {
@@ -8748,7 +8751,7 @@ async function wlProjPass(tickers) {
   if (changed && (getWlSort() === 'riskreward' || getWlSort() === 'cagr')) renderWatchlist(false);
 }
 
-var SCAN_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/screen';
+var SCAN_URL = 'https://api.mispricedstocks.app/screen';
 var SCAN_VIEWS = ['121', '161', '171'];
 var SCAN_IDXS = [
   { key: 'spx', label: 'S&P 500' },
@@ -12821,7 +12824,7 @@ function attachAutocomplete(input, onPick) {
  * pattern as the watchlist CAGRs). A series missing from the
  * bundle simply doesn't get a panel. */
 var MKT_KEY = 'sr_market_v1';
-var MKT_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/market';
+var MKT_URL = 'https://api.mispricedstocks.app/market';
 var mktBundle = null, mktLoading = false;
 var mktWin = {};   // defId -> window in months, set by the range slider (absent = the def's default pill)
 var MKT_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -14426,7 +14429,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
    * can't be fetched, this section behaves exactly as it always has.
    * The one exception: a status that WAS fetched and says full swaps
    * the sign-up button for the waitlist blurb (sign-in untouched). */
-  var BETA_WORKER = 'https://stock-research-relay.supplessayings-6e6.workers.dev';
+  var BETA_WORKER = 'https://api.mispricedstocks.app';
   var betaFull = false;
   var betaFetchAt = 0;
   var betaFetchBusy = false;
@@ -15853,7 +15856,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * never affect the app. */
 (function srUsageStats() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  var STATS_URL = 'https://stock-research-relay.supplessayings-6e6.workers.dev/stats-hit';
+  var STATS_URL = 'https://api.mispricedstocks.app/stats-hit';
   function hit(type) {
     try {
       fetch(STATS_URL, {
@@ -16268,7 +16271,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (typeof localStorage === 'undefined') return;
 
-  var RELAY = 'https://stock-research-relay.supplessayings-6e6.workers.dev';
+  var RELAY = 'https://api.mispricedstocks.app';
   var TRIAL_KEY = 'sr_trial_v1';
   var CFG_KEY = 'sr_launchcfg_v1';
   var DAY = 24 * 3600 * 1000;
@@ -16590,7 +16593,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (typeof localStorage === 'undefined') return;
 
-  var RELAY = 'https://stock-research-relay.supplessayings-6e6.workers.dev';
+  var RELAY = 'https://api.mispricedstocks.app';
   var KEY = 'sr_alerts_v1';
   var btn = document.getElementById('alerts-toggle');
   var statusEl = document.getElementById('alerts-status');
