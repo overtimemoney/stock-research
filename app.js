@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202035215';
+var APP_BUILD = 'stock-research-20261202035612';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11492,7 +11492,12 @@ function txSumHtml(s) {
         if (b && typeof b === 'object' && b.t) {
           var n = parseInt(b.turn, 10);
           if (isNum(n) && n >= 1 && n <= turnCount && b.q) {
-            return '<li><button type="button" class="tx-sum-link" data-txturn="' + (n - 1) + '" data-txq="' + esc(b.q) + '">' + esc(b.t) + '</button></li>';
+            /* An <a>, not a <button>: a button is an atomic
+             * inline-block, and WebKit aligns the li marker to an
+             * atomic box's LAST line — the bullet dot landed at the
+             * end of multi-line citations (Justin's screenshot,
+             * 2026-12-01). Inline text keeps the dot on line one. */
+            return '<li><a class="tx-sum-link" role="button" tabindex="0" data-txturn="' + (n - 1) + '" data-txq="' + esc(b.q) + '">' + esc(b.t) + '</a></li>';
           }
           return '<li>' + esc(b.t) + '</li>';
         }
@@ -11562,42 +11567,90 @@ function txSpeechText(s) {
   add('Watch-outs.', s.watch);
   return parts.join(' ');
 }
-function txStopSpeak() {
-  txSpeechOn = false;
+/* Shared read-aloud engine for both summary surfaces (hardened for
+ * iOS, 2026-12-01, after Justin heard nothing from the transcript
+ * Listen button): sentences play ONE at a time, chained on end —
+ * iOS drops bulk-queued utterances; every utterance stays referenced
+ * for the session's life (an unreferenced one can be collected
+ * before it speaks); the synth is resumed before each sentence (it
+ * can sit paused after an interruption); an English voice and full
+ * volume are pinned when a voice list is available; and the first
+ * sentence waits a beat after cancel(), which iOS needs to not
+ * swallow it. One session at a time across both surfaces: starting
+ * one resets the other's button. */
+var srSpeakSess = null;
+function srSpeakChunks(text) {
+  var parts = [], cur = '', ci, cc;
+  for (ci = 0; ci < text.length; ci++) {
+    cc = text[ci];
+    cur += cc;
+    if ((cc === '.' || cc === '!' || cc === '?') && ci + 1 < text.length &&
+        /\s/.test(text[ci + 1]) && /[A-Z\"'(]/.test(text[ci + 2] || '')) {
+      parts.push(cur.trim());
+      cur = '';
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts.length ? parts : [text];
+}
+function srSpeakStop() {
+  var s = srSpeakSess;
+  srSpeakSess = null;
   try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  if (s && s.onReset) { try { s.onReset(); } catch (e) {} }
+}
+function srSpeakPickVoice() {
+  try {
+    var vs = speechSynthesis.getVoices() || [], fb = null, i, v;
+    for (i = 0; i < vs.length; i++) {
+      v = vs[i];
+      if (v.lang && v.lang.indexOf('en') === 0) { if (v.default) return v; if (!fb) fb = v; }
+    }
+    return fb;
+  } catch (e) { return null; }
+}
+function srSpeakStart(owner, text, onReset) {
+  if (!('speechSynthesis' in window) || !text) return false;
+  srSpeakStop();
+  var sess = { owner: owner, onReset: onReset, parts: srSpeakChunks(text), idx: 0, utterances: [], voice: srSpeakPickVoice() };
+  srSpeakSess = sess;
+  function next() {
+    if (srSpeakSess !== sess) return;
+    if (sess.idx >= sess.parts.length) { srSpeakSess = null; if (onReset) { try { onReset(); } catch (e) {} } return; }
+    if (!sess.voice) sess.voice = srSpeakPickVoice();
+    var u = new SpeechSynthesisUtterance(sess.parts[sess.idx++]);
+    u.rate = 1;
+    u.volume = 1;
+    u.lang = 'en-US';
+    if (sess.voice) u.voice = sess.voice;
+    u.onend = function () { setTimeout(next, 30); };
+    u.onerror = function () { setTimeout(next, 30); };
+    sess.utterances.push(u);
+    try { speechSynthesis.resume(); } catch (e) {}
+    try { speechSynthesis.speak(u); } catch (e) { setTimeout(next, 30); }
+  }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  setTimeout(next, 60);
+  return true;
+}
+function txResetSpeakUi() {
+  txSpeechOn = false;
   var b = document.querySelector('.tx-listen');
   if (b) b.textContent = 'Listen';
+}
+function txStopSpeak() {
+  if (srSpeakSess && srSpeakSess.owner === 'tx') { srSpeakStop(); return; }
+  txResetSpeakUi();
 }
 function txSpeakToggle() {
   if (!('speechSynthesis' in window)) return;
   if (txSpeechOn) { txStopSpeak(); return; }
-  var text = txSumSpeech;
-  if (!text) return;
-  try {
-    speechSynthesis.cancel();
-    var parts = [], cur = '', ci, cc;
-    for (ci = 0; ci < text.length; ci++) {
-      cc = text[ci];
-      cur += cc;
-      if ((cc === '.' || cc === '!' || cc === '?') && ci + 1 < text.length &&
-          /\s/.test(text[ci + 1]) && /[A-Z\"'(]/.test(text[ci + 2] || '')) {
-        parts.push(cur.trim());
-        cur = '';
-      }
-    }
-    if (cur.trim()) parts.push(cur.trim());
-    if (!parts.length) parts = [text];
+  if (!txSumSpeech) return;
+  if (srSpeakStart('tx', txSumSpeech, txResetSpeakUi)) {
     txSpeechOn = true;
     var b = document.querySelector('.tx-listen');
     if (b) b.textContent = 'Stop';
-    var pending = parts.length;
-    parts.forEach(function (p) {
-      var u = new SpeechSynthesisUtterance(String(p).trim());
-      u.rate = 1;
-      u.onend = u.onerror = function () { if (--pending <= 0) txStopSpeak(); };
-      speechSynthesis.speak(u);
-    });
-  } catch (e) { txStopSpeak(); }
+  }
 }
 function wireTxListen(scope) {
   if (!scope) return;
@@ -11653,47 +11706,28 @@ function filSpeechText(s) {
   add('Watch-outs.', s.watch);
   return parts.join(' ');
 }
-function filStopSpeak() {
+function filResetSpeakUi() {
   filSpeechOn = false;
-  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
   var b = document.querySelector('.fil-listen');
   if (b) b.textContent = 'Listen';
+}
+function filStopSpeak() {
+  if (srSpeakSess && srSpeakSess.owner === 'fil') { srSpeakStop(); return; }
+  filResetSpeakUi();
 }
 function filSpeakToggle() {
   if (!('speechSynthesis' in window)) return;
   if (filSpeechOn) { filStopSpeak(); return; }
-  var text = filSumSession.speech;
-  if (!text) return;
-  try {
-    speechSynthesis.cancel();
-    /* Sentence-sized utterances: one long utterance gets cut off
-     * by mobile speech engines; a queue of sentences plays whole.
-     * Split only where a sentence end meets a new sentence (space +
-     * capital), so a figure like $77.7 billion is never cut in
-     * half at its decimal point. */
-    var parts = [], cur = '', ci, cc;
-    for (ci = 0; ci < text.length; ci++) {
-      cc = text[ci];
-      cur += cc;
-      if ((cc === '.' || cc === '!' || cc === '?') && ci + 1 < text.length &&
-          /\s/.test(text[ci + 1]) && /[A-Z"'(]/.test(text[ci + 2] || '')) {
-        parts.push(cur.trim());
-        cur = '';
-      }
-    }
-    if (cur.trim()) parts.push(cur.trim());
-    if (!parts.length) parts = [text];
+  if (!filSumSession.speech) return;
+  /* Sentence-sized utterances via the shared engine: one long
+   * utterance gets cut off by mobile speech engines, and the
+   * splitter never cuts at a decimal point ($77.7 billion stays
+   * whole) - see srSpeakChunks. */
+  if (srSpeakStart('fil', filSumSession.speech, filResetSpeakUi)) {
     filSpeechOn = true;
     var b = document.querySelector('.fil-listen');
     if (b) b.textContent = 'Stop';
-    var pending = parts.length;
-    parts.forEach(function (p) {
-      var u = new SpeechSynthesisUtterance(String(p).trim());
-      u.rate = 1;
-      u.onend = u.onerror = function () { if (--pending <= 0) filStopSpeak(); };
-      speechSynthesis.speak(u);
-    });
-  } catch (e) { filStopSpeak(); }
+  }
 }
 function wireFilListen(scope) {
   if (!scope) return;
@@ -11792,8 +11826,12 @@ function txHighlight(turnIdx, quote) {
 function wireTxSumLinks(zone) {
   if (!zone) return;
   zone.querySelectorAll('.tx-sum-link').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+    var go = function () {
       txHighlight(parseInt(btn.getAttribute('data-txturn'), 10), btn.getAttribute('data-txq') || '');
+    };
+    btn.addEventListener('click', go);
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
     });
   });
 }
