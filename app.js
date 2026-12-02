@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202034437';
+var APP_BUILD = 'stock-research-20261202035215';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -13955,6 +13955,12 @@ function initApp() {
   function setOpenPanel(id) {
     var menu = $('settings-menu');
     if (menu) menu.hidden = !!id;
+    /* An open panel carries its own header, so the page title steps
+     * aside (Justin's screenshot, 2026-12-01: "SETTINGS" looming over
+     * the Cloud sync panel read as clutter). It returns with the
+     * root list. */
+    var stTitle = document.querySelector('#tab-settings .tab-title');
+    if (stTitle) stTitle.hidden = !!id;
     document.querySelectorAll('.set-panel').forEach(function (p) { p.hidden = p.id !== id; });
     var syncRow = $('menu-sync'), syncSec = $('sync-section');
     if (syncRow && syncSec) syncRow.hidden = syncSec.hidden;
@@ -14043,7 +14049,14 @@ function initApp() {
     });
   })();
   document.querySelectorAll('[data-setback]').forEach(function (b) {
-    b.addEventListener('click', function () { setOpenPanel(null); });
+    b.addEventListener('click', function () {
+      /* During the welcome page's sign-in detour, a panel's back
+       * chevron returns to the welcome page, not the settings list
+       * (the detour's old floating Back pill is gone — it overlapped
+       * the page title; see srWelcome.openSignIn). */
+      if (window.srWelcome && typeof window.srWelcome.detourBack === 'function' && window.srWelcome.detourBack()) return;
+      setOpenPanel(null);
+    });
   });
   $('menu-privacy').addEventListener('click', function () {
     switchTab('privacy');
@@ -15060,7 +15073,11 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function openSignIn() {
     hide();
     detour = true;
-    if (backBtn) backBtn.hidden = false;
+    /* No floating Back pill over the settings page (Justin's
+     * screenshot, 2026-12-01: it sat on top of the SETTINGS title).
+     * The sync panel's own back chevron does the job now, routed
+     * through detourBack below. */
+    if (backBtn) backBtn.hidden = true;
     try { if (typeof switchTab === 'function') switchTab('settings'); } catch (e) {}
     try { if (typeof window.setOpenPanel === 'function') window.setOpenPanel('panel-sync'); } catch (e) {}
     /* Scroll + focus land on a tick, once the Settings tab and its
@@ -15100,6 +15117,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
     gate: function (proceed) {
       proceedFn = (typeof proceed === 'function') ? proceed : null;
       show();
+    },
+    /* The settings panels' back chevrons ask here first: during the
+     * sign-in detour, back means back to the welcome page. Returns
+     * true when it handled the tap. */
+    detourBack: function () {
+      if (!detour) return false;
+      backToWelcome();
+      return true;
     }
   };
   window.srWelcomeState = function () {
