@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202023650';
+var APP_BUILD = 'stock-research-20261202030651';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4065,16 +4065,15 @@ var AI_SWOT_KEY = 'sr_aiswot_v1';
 function aiMetricsText(d) {
   var sc = scoreStock(d, STD_W);
   var parts = [];
-  if (isNum(d.marketCap)) parts.push('market cap ' + fmtCap(d.marketCap));
-  if (isNum(d.forwardPE)) parts.push('forward P/E ' + fmtNum(d.forwardPE, 1));
-  if (isNum(d.pe)) parts.push('trailing P/E ' + fmtNum(d.pe, 1));
-  if (isNum(d.peg)) parts.push('PEG ' + fmtNum(d.peg, 2));
+  /* No price metrics in this block (Justin's rule, 2026-12-01): the
+   * Deep Dive judges the business, never the stock, so market cap,
+   * P/E, forward P/E, PEG, beta and dividend yield are never sent --
+   * what the model never sees, it cannot cite as a weakness. */
   if (isNum(d.grossMargin)) parts.push('gross margin ' + fmtNum(d.grossMargin, 1) + '%');
   if (isNum(d.operMargin)) parts.push('operating margin ' + fmtNum(d.operMargin, 1) + '%');
   if (isNum(d.profitMargin)) parts.push('profit margin ' + fmtNum(d.profitMargin, 1) + '%');
   if (isNum(d.roe)) parts.push('ROE ' + fmtNum(d.roe, 1) + '%');
   if (isNum(d.debtEq)) parts.push('debt/equity ' + fmtNum(d.debtEq, 2));
-  if (isNum(d.beta)) parts.push('beta ' + fmtNum(d.beta, 2));
   if (isNum(d.salesGrowthTTM)) parts.push('revenue growth (TTM) ' + fmtPct(d.salesGrowthTTM));
   if (isNum(d.revGrowthQtr)) parts.push('revenue growth latest quarter ' + fmtPct(d.revGrowthQtr));
   if (isNum(d.epsGrowthTTM)) parts.push('EPS growth (TTM) ' + fmtPct(d.epsGrowthTTM));
@@ -4086,7 +4085,6 @@ function aiMetricsText(d) {
   if (d.epsRecord && d.epsRecord.n >= 4) {
     parts.push('EPS beat rate ' + d.epsRecord.beatPct + '% / miss rate ' + d.epsRecord.missPct + '% over last ' + d.epsRecord.n + ' quarters');
   }
-  if (isNum(d.divYield)) parts.push('dividend yield ' + fmtNum(d.divYield, 2) + '%');
   if (isNum(d.insiderOwn)) parts.push('insider ownership ' + fmtNum(d.insiderOwn, 2) + '%');
   if (isNum(d.instOwn)) parts.push('institutional ownership ' + fmtNum(d.instOwn, 1) + '%');
   var itx = d.insiderTx || [];
