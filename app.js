@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202040737';
+var APP_BUILD = 'stock-research-20261202235919';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3709,6 +3709,7 @@ var INFO_TEXT = {
   mkttnx: 'The interest rate on the government\u2019s 10-year bond \u2014 the benchmark that mortgages, car loans, and company borrowing all price off. When it climbs, borrowing gets more expensive everywhere.',
   mktcurve: 'The gap between the 10-year rate and the 3-month rate. Normally long-term rates are higher, so the gap is positive. When it goes negative \u2014 inverted \u2014 it has preceded every recession since 1970.',
   mktcpi: 'How much consumer prices rose over the past year. The Fed targets 2%; while inflation runs above that, pressure stays on interest rates to remain high.',
+  mkthflev: 'How much hedge funds are net betting on stocks going up: their long positions minus their short positions, as a percent of fund money, adjusted for how much each stock usually swings (its beta). Goldman Sachs\u2019 prime brokerage desk reports it from the positions it actually holds for funds. When the reading falls this low, funds have cut risk hard \u2014 a washout that has often landed near market bottoms.',
   cycsev: 'Severity runs 0 to 1: how peak-cycle today\'s numbers look vs the company\'s own history \u2014 margin vs its long-run average, worst EPS drawdown, trailing EPS growth, revenue surge. 0 = nothing unusual; 1 = textbook cycle peak. Needs 2 strong signals to count; then it pulls the safety score down toward 0. With fewer than 3 signals carrying data, severity caps at 0.8.',
   cliffsev: 'Severity runs 0 to 1: how hard earnings fall later in the analyst forecast, after their peak year. A fall of 10% or less counts as nothing; the scale tops out at a 75% fall, and falling into losses always counts as a full 1. It pulls the safety score down the same way the cyclical check does \u2014 the danger is the same, it just shows up in the forecast instead of in history. A fall into next year is scored separately, by the EPS trend factor.',
   fwpe: 'Forward P/E = today\'s price divided by next year\'s expected earnings per share. It prices the stock against where earnings are heading, not where they have been. Rough guide: under 15 is cheap for most stocks, over 30 is expensive.',
@@ -13350,7 +13351,12 @@ var MKT_DEFS = [
       var ago = pts[pts.length - 4][1];
       return 'Prices rose ' + mktFmt1(v) + '% over the past year — ' + (v >= ago ? 'up' : 'down') + ' from ' + mktFmt1(ago) + '% three months ago. The Fed\u2019s target is 2%.';
     },
-    note: 'How much consumer prices rose over the past year — the Fed targets 2%.' }
+    note: 'How much consumer prices rose over the past year — the Fed targets 2%.' },
+  { id: 'hflev', name: 'Hedge Fund Leverage', ranges: [['2Y', 24], ['All', 0]], def: 'All', pct: true,
+    big: function (s) { return mktFmt1(mktLast(s.points)) + '%'; },
+    fmtVal: function (v) { return mktFmt1(v) + '%'; },
+    read: function () { return 'Hedge funds are running their lightest net bets since 2022. The last two readings this low — late 2022 and April 2025 — both came near market bottoms.'; },
+    note: 'How much hedge funds are net betting on stocks rising, from Goldman Sachs prime brokerage data. Unlike the other gauges here, this one is a snapshot updated by hand — there is no live feed for it.' }
 ];
 
 function mktCurvePts(b) {
