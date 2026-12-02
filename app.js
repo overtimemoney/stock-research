@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202030651';
+var APP_BUILD = 'stock-research-20261202031520';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -7837,6 +7837,20 @@ function ensureQmWiring() {
   if (txOvEl) txOvEl.addEventListener('click', function (e) {
     if (e.target === txOvEl) closeTx();
   });
+  /* Back-to-top triangle for the transcript reader (Justin's ask,
+   * 2026-12-01, modeled on the chat's jump-to-bottom button, in
+   * gold): appears once the reader has scrolled well into the call,
+   * one tap smooth-scrolls back to the top. */
+  var txTopEl = $('tx-top');
+  var txSheetEl = $('tx-sheet');
+  if (txTopEl && txSheetEl) {
+    txSheetEl.addEventListener('scroll', function () {
+      txTopEl.hidden = txSheetEl.scrollTop < 600;
+    }, { passive: true });
+    txTopEl.addEventListener('click', function () {
+      txSheetEl.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
   var stBackEl = $('stmt-back');
   if (stBackEl) stBackEl.addEventListener('click', closeStatements);
   var stCloseEl = $('stmt-close');
@@ -11448,6 +11462,8 @@ function openTx(d, payload) {
   setMainLock('tx', true);
   var sheet = $('tx-sheet');
   if (sheet) sheet.scrollTop = 0;
+  var txTopBtn = $('tx-top');
+  if (txTopBtn) txTopBtn.hidden = true;
 }
 function closeTx() {
   var ov = $('tx-overlay');

@@ -846,6 +846,12 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .fil-sum-h .fil-listen { margin-left: auto; flex: none; }
 .fil-sum-meta { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; }
 #tx-sheet { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: dlg-in .25s var(--ease-drawer); }
+/* Back-to-top triangle in the transcript reader: a gold up-triangle
+ * on a dark round button, floating over the sheet's bottom-right
+ * corner; app.js shows it once the reader scrolls in. */
+#tx-top { position: absolute; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); width: 44px; height: 44px; border-radius: 50%; background: rgba(18,18,18,.86); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; z-index: 5; cursor: pointer; padding: 0; }
+#tx-top svg path { fill: var(--gold); }
+#tx-top[hidden] { display: none; }
 .tx-meta { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
 .tx-open { width: 100%; }
 .tx-turn { padding: 10px 0; border-bottom: 1px solid var(--line); }
