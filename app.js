@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202040443';
+var APP_BUILD = 'stock-research-20261202040737';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3316,7 +3316,7 @@ function pxChartSVG(d, win, slice) {
     '<text class="px-lab-r" x="' + (W - padX) + '" y="' + (H - 5) + '" text-anchor="end" font-size="11" font-weight="700" fill="#77705f">' + pxRightLabel(d, win, slice) + '</text>';
   out += '<g class="px-scrub" style="display:none"><line class="px-scrub-line" y1="' + padT + '" y2="' + (H - padB) + '" stroke-width="1" stroke-dasharray="4 4" style="stroke:var(--muted)"/>' +
     '<circle class="px-scrub-halo" r="11" style="fill:var(--chart-line)" opacity=".18"/><circle class="px-scrub-dot" r="5.6" style="fill:var(--chart-line)" stroke="#0d0d0f" stroke-width="1.6"/></g>' +
-    '<rect class="px-scrub-zone" x="0" y="0" width="' + W + '" height="' + (H - padB + 4) + '" fill="transparent" style="touch-action:pan-y"/>';
+    '<rect class="px-scrub-zone" x="0" y="0" width="' + W + '" height="' + (H - padB + 4) + '" fill="transparent" style="touch-action:none"/>';
   out += '</svg>';
   return out;
 }
@@ -3551,26 +3551,28 @@ function bindPriceChart(d) {
     pointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     try { zone.setPointerCapture(e.pointerId); } catch (err) {}
     if (pointers.size === 1) {
-      /* Hold-to-scrub: the first split second belongs to the page
-       * (a vertical drag scrolls, thanks to pan-y); if the finger
-       * is still down when the timer lands, scrubbing engages at
-       * wherever the finger is then. */
+      /* Hold-to-scrub: the first split second is a direction vote
+       * (see the pointermove handler): a vertical-dominant drag
+       * scrolls the page — by hand, because the zone is
+       * touch-action: none (below) — while a still or sideways
+       * finger becomes a scrub when the timer lands, at wherever
+       * the finger is then. touch-action stays none for the whole
+       * gesture on purpose: the browser decides scrolling from the
+       * value at gesture start, so the old pan-y-until-engaged
+       * setup let any downward drift hand the gesture to the page
+       * scroller, which fired pointercancel and killed the scrub
+       * mid-drag (Justin's reports, 2026-11-27 and 2026-12-01). */
       mode = 'pending';
-      downInfo = { t: Date.now(), x: e.clientX, moved: false };
+      downInfo = { t: Date.now(), x: e.clientX, y: e.clientY, lastY: e.clientY, moved: false, scroller: (svg.closest && svg.closest('main')) || document.querySelector('main') };
       lastScrubTs = null; // a fresh grab ticks on its first point
       if (holdTimer) clearTimeout(holdTimer);
       holdTimer = setTimeout(function () {
         holdTimer = null;
         if (mode !== 'pending' || pointers.size !== 1) return;
         mode = 'scrub';
-        /* The gesture is ours now: kill the browser's scroll
-         * takeover for the rest of it. With pan-y still on, a
-         * finger drifting downward mid-scrub reads as a page
-         * scroll, the browser fires pointercancel, and the
-         * crosshair vanishes under the finger (Justin's report,
-         * 2026-11-27). touch-action: none once scrubbing (or
-         * pinching) engages; pan-y returns when the gesture ends
-         * so plain vertical drags still scroll the page. */
+        /* The gesture is ours: the zone has been touch-action:
+         * none since the finger landed, so no scroll takeover can
+         * steal it now, however far the finger drifts up or down. */
         zone.style.touchAction = 'none';
         hapticTick();
         var p = Array.from(pointers.values())[0];
@@ -3597,6 +3599,22 @@ function bindPriceChart(d) {
     pointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     if (mode === 'pending' && pointers.size === 1) {
       if (downInfo && Math.abs(e.clientX - downInfo.x) > 6) downInfo.moved = true;
+      if (downInfo) {
+        var dxT = e.clientX - downInfo.x, dyT = e.clientY - downInfo.y;
+        if (Math.abs(dyT) > 10 && Math.abs(dyT) > Math.abs(dxT) * 1.2) {
+          /* The vote went vertical: this is a page scroll, not a
+           * scrub. The browser will not scroll for us (touch-action:
+           * none), so mirror the finger by hand until it lifts. */
+          mode = 'scroll';
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          downInfo.moved = true;
+          downInfo.lastY = e.clientY;
+        }
+      }
+    } else if (mode === 'scroll' && pointers.size === 1) {
+      if (downInfo && downInfo.scroller) downInfo.scroller.scrollTop -= (e.clientY - downInfo.lastY);
+      if (downInfo) downInfo.lastY = e.clientY;
+      e.preventDefault();
     } else if (mode === 'scrub' && pointers.size === 1) {
       if (downInfo && Math.abs(e.clientX - downInfo.x) > 6) downInfo.moved = true;
       scrubTo(e.clientX);
@@ -3618,12 +3636,12 @@ function bindPriceChart(d) {
     if (e.type === 'pointercancel') {
       /* The browser took the gesture (a page scroll): just clean
        * up -- never read it as a tap or a finished scrub. */
-      if (pointers.size === 0) { mode = 'idle'; grp.style.display = 'none'; downInfo = null; pinch0 = null; zone.style.touchAction = 'pan-y'; }
+      if (pointers.size === 0) { mode = 'idle'; grp.style.display = 'none'; downInfo = null; pinch0 = null; zone.style.touchAction = 'none'; }
       return;
     }
     if (pointers.size === 0) {
       mode = 'idle';
-      zone.style.touchAction = 'pan-y';
+      zone.style.touchAction = 'none';
       grp.style.display = 'none';
       /* finishGesture runs when the LAST finger lifts: lifting one
        * finger first drops into scrub mode, and the pinch's tier
