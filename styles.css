@@ -843,7 +843,7 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .tx-sum-lock-t { font-weight: 800; font-size: 14.5px; }
 .tx-sum-lock .btn-ghost { margin-left: auto; flex: none; }
 .fil-sum-h { display: flex; align-items: center; gap: 8px; }
-.fil-sum-h .fil-listen { margin-left: auto; flex: none; }
+.fil-sum-h .fil-listen, .fil-sum-h .tx-listen { margin-left: auto; flex: none; }
 .fil-sum-meta { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; }
 #tx-sheet { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: dlg-in .25s var(--ease-drawer); }
 /* Back-to-top triangle in the transcript reader: a gold up-triangle

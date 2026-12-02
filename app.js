@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202031520';
+var APP_BUILD = 'stock-research-20261202031742';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11451,6 +11451,8 @@ function openTx(d, payload) {
   var ov = $('tx-overlay'), body = $('tx-body');
   if (!ov || !body || !payload || !payload.data) return;
   txHl = null;
+  txStopSpeak();
+  txSumSpeech = '';
   var html = '<div class="hld-title">Earnings call transcript</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' \u00b7 ' + esc(txQuarterLabel(payload.quarter)) + '</div><div id="tx-sum-zone"></div>';
   payload.data.transcript.forEach(function (t, i) {
     html += '<div class="tx-turn" data-txturn="' + i + '"><div class="tx-spk">' + esc(t.speaker || 'Speaker') + '</div><p>' + esc(t.content || '') + '</p></div>';
@@ -11466,6 +11468,7 @@ function openTx(d, payload) {
   if (txTopBtn) txTopBtn.hidden = true;
 }
 function closeTx() {
+  txStopSpeak();
   var ov = $('tx-overlay');
   if (ov) ov.hidden = true;
   setMainLock('tx', false);
@@ -11496,7 +11499,8 @@ function txSumHtml(s) {
         return '<li>' + esc(b) + '</li>';
       }).join('') + '</ul>';
   };
-  return '<div class="tx-sum"><div class="tx-sum-h">Call summary</div>' +
+  var txListen = ('speechSynthesis' in window) ? '<button type="button" class="btn-ghost tx-listen">Listen</button>' : '';
+  return '<div class="tx-sum"><div class="tx-sum-h fil-sum-h"><span>Call summary</span>' + txListen + '</div>' +
     '<p class="tx-sum-head">' + esc(s.headline) + '</p>' +
     sec('What happened', s.results) + sec('Guidance & outlook', s.guidance) + sec('Watch-outs', s.watch) + '</div>';
 }
@@ -11523,7 +11527,7 @@ async function loadTxSummary(T, Q) {
     var j = await r.json();
     var z = $('tx-sum-zone');
     if (!z) return;
-    if (j && j.ok && j.summary) { z.innerHTML = txSumHtml(j.summary); wireTxSumLinks(z); return; }
+    if (j && j.ok && j.summary) { txSumSpeech = txSpeechText(j.summary); z.innerHTML = txSumHtml(j.summary); wireTxSumLinks(z); wireTxListen(z); return; }
     if (j && j.locked) {
       lsSet(PRO_KEY, { pro: false, ts: Date.now() });
       z.innerHTML = txSumLockHtml();
@@ -11535,6 +11539,70 @@ async function loadTxSummary(T, Q) {
     var z2 = $('tx-sum-zone');
     if (z2) z2.innerHTML = '';
   }
+}
+
+/* Call summary Listen (2026-12-01): the read-aloud Justin chose for
+ * summaries (phone's own speech, no recorded audio) shipped on the
+ * filing summary first; the call summary gets the same treatment
+ * here -- same sentence-chunked playback, its own state so the two
+ * readers never fight over one button. Bullets carrying a sentence
+ * citation ({t, turn, q}) speak their text only. */
+var txSumSpeech = '';
+var txSpeechOn = false;
+function txSpeechText(s) {
+  var parts = [String(s.headline || '')];
+  var add = function (label, arr) {
+    if (arr && arr.length) {
+      parts.push(label);
+      arr.forEach(function (b) { parts.push(String((b && typeof b === 'object' && b.t) ? b.t : b)); });
+    }
+  };
+  add('What happened.', s.results);
+  add('Guidance and outlook.', s.guidance);
+  add('Watch-outs.', s.watch);
+  return parts.join(' ');
+}
+function txStopSpeak() {
+  txSpeechOn = false;
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  var b = document.querySelector('.tx-listen');
+  if (b) b.textContent = 'Listen';
+}
+function txSpeakToggle() {
+  if (!('speechSynthesis' in window)) return;
+  if (txSpeechOn) { txStopSpeak(); return; }
+  var text = txSumSpeech;
+  if (!text) return;
+  try {
+    speechSynthesis.cancel();
+    var parts = [], cur = '', ci, cc;
+    for (ci = 0; ci < text.length; ci++) {
+      cc = text[ci];
+      cur += cc;
+      if ((cc === '.' || cc === '!' || cc === '?') && ci + 1 < text.length &&
+          /\s/.test(text[ci + 1]) && /[A-Z\"'(]/.test(text[ci + 2] || '')) {
+        parts.push(cur.trim());
+        cur = '';
+      }
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    if (!parts.length) parts = [text];
+    txSpeechOn = true;
+    var b = document.querySelector('.tx-listen');
+    if (b) b.textContent = 'Stop';
+    var pending = parts.length;
+    parts.forEach(function (p) {
+      var u = new SpeechSynthesisUtterance(String(p).trim());
+      u.rate = 1;
+      u.onend = u.onerror = function () { if (--pending <= 0) txStopSpeak(); };
+      speechSynthesis.speak(u);
+    });
+  } catch (e) { txStopSpeak(); }
+}
+function wireTxListen(scope) {
+  if (!scope) return;
+  var b = scope.querySelector('.tx-listen');
+  if (b) b.addEventListener('click', txSpeakToggle);
 }
 
 /* Filing summary (2026-11-28): the plain-language summary of the
