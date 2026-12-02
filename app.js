@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261130045512';
+var APP_BUILD = 'stock-research-20261202023650';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6642,7 +6642,7 @@ var EDGAR_CONCEPTS = {
   eps: ['EarningsPerShareDiluted'],
   shares: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfSharesOutstandingBasic'],
   ocf: ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
-  capex: ['PaymentsToAcquirePropertyPlantAndEquipment'],
+  capex: ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'],
   cashEq: ['CashAndCashEquivalentsAtCarryingValue'],
   stInvest: ['MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'AvailableForSaleSecuritiesCurrent', 'ShortTermInvestments'],
   ltInvest: ['MarketableSecuritiesNoncurrent', 'AvailableForSaleSecuritiesNoncurrent', 'LongTermInvestments'],
