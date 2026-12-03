@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261203002601';
+var APP_BUILD = 'stock-research-20261203011026';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -16495,11 +16495,13 @@ if (typeof document !== 'undefined' && document.getElementById) {
   var body = document.getElementById('tg-body');
   if (!overlay || !body) return;
 
+  /* Single tier (2026-12-02): the offer is Pro only — the Base
+   * tier was dropped from the price screen, so there is exactly
+   * one plan and state.plan stays 'pro' end to end. The trial
+   * record and the Worker /trial-start post are unchanged. */
   var PLANS = {
-    base: { name: 'Base', monthly: 9.99, annual: 79.99,
-      blurb: 'Scores with the full math, Flags and cliff checks, the daily Top 10, the Projection Builder, watchlist + sync, and the Market tab.' },
     pro: { name: 'Pro', monthly: 14.99, annual: 119.99,
-      blurb: 'Everything in Base, plus the SWOT Deep Dive, earnings-call summaries, and the full company picture \u2014 CEO, moat, competitors, market size.' }
+      blurb: 'The SWOT Deep Dive, earnings-call summaries, and filing summaries.' }
   };
   var state = { screen: 0, plan: 'pro', cycle: 'annual', preview: false };
   var launchOn = false;
@@ -16548,7 +16550,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function head(kicker, closeable) {
     return '<div style="display:flex;align-items:flex-start;justify-content:space-between">' +
       '<div class="fr-kicker">' + kicker + '</div>' +
-      (closeable ? '<button type="button" class="ob-skip" data-tg="close" aria-label="Not now">\u2715</button>' : '') + '</div>' +
+      (closeable ? '<button type="button" class="tg-close" data-tg="close" aria-label="Not now">\u2715</button>' : '') + '</div>' +
       (state.preview ? '<div class="tg-preview">Preview \u2014 the paid launch isn\u2019t live yet. Nothing here charges or blocks the app.</div>' : '');
   }
   function foot(label) {
@@ -16568,7 +16570,6 @@ if (typeof document !== 'undefined' && document.getElementById) {
         foot('Continue');
     } else if (state.screen === 1) {
       h = head('Your free trial', true) +
-        '<div class="tg-big">\u2728</div>' +
         '<h2 class="fr-h tg-center">Try everything free for 7 days.</h2>' +
         '<p class="fr-sub tg-center">Full access from minute one \u2014 every score, scan and projection. No card today.</p>' +
         foot('Continue');
@@ -16592,33 +16593,28 @@ if (typeof document !== 'undefined' && document.getElementById) {
         foot('Continue');
     } else if (state.screen === 4) {
       var annual = state.cycle === 'annual';
-      var cards = '';
-      ['pro', 'base'].forEach(function (k) {
-        var p = PLANS[k];
-        var price = annual ? p.annual : p.monthly;
-        cards += '<button type="button" class="tg-plan' + (state.plan === k ? ' sel' : '') + '" data-plan="' + k + '">' +
-          (k === 'pro' ? '<span class="tg-badge">RECOMMENDED</span>' : '') +
-          '<span class="tg-plan-top"><span class="tg-plan-name">' + p.name + '</span>' +
-          '<span class="tg-plan-price">' + money(price) + '<span>/' + (annual ? 'yr' : 'mo') + '</span></span></span>' +
-          '<span class="tg-plan-d">' + p.blurb + '</span>' +
-          (annual ? '<span class="tg-plan-d" style="display:block;margin-top:4px">2 months free vs monthly \u00b7 about ' + money(price / 12) + '/mo</span>' : '') +
-          '</button>';
-      });
-      var sel = PLANS[state.plan];
-      var selPrice = annual ? sel.annual : sel.monthly;
-      h = head('Pick your plan', true) +
-        '<h2 class="fr-h">Start free. Founding prices, locked for life.</h2>' +
-        '<div class="tg-plans">' + cards + '</div>' +
+      var plan = PLANS.pro;
+      var price = annual ? plan.annual : plan.monthly;
+      var card = '<div class="tg-plan sel">' +
+        '<span class="tg-plan-top"><span class="tg-plan-name">Mispriced Pro</span>' +
+        '<span class="tg-plan-price">' + money(price) + '<span>/' + (annual ? 'yr' : 'mo') + '</span></span></span>' +
+        '<span class="tg-plan-d">' + plan.blurb + '</span>' +
+        (annual ? '<span class="tg-plan-d" style="display:block;margin-top:4px">2 months free vs monthly \u00b7 about ' + money(price / 12) + '/mo</span>' : '') +
+        '</div>';
+      h = head('Your plan', true) +
+        '<h2 class="fr-h">Start free. Founding price, locked for life.</h2>' +
+        '<div class="tg-plans">' + card + '</div>' +
         '<button type="button" class="tg-cycle-link" data-tg="cycle">' + (annual ? 'Or pay monthly instead' : 'Or save with annual \u2014 2 months free') + '</button>' +
         '<p class="tg-due">\u2713 No payment due now</p>' +
         '<button type="button" class="btn-gold fr-continue" data-tg="start">Start for $0.00</button>' +
         '<button type="button" class="fr-skip" data-tg="close">Not now</button>' +
-        '<p class="tg-fine">7 days free, then ' + money(selPrice) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>' +
-        '<p class="tg-guar">Covered by a 30-day money-back guarantee \u2014 full refund, no questions, any time in the first 30 days after your first charge.</p>';
+        '<p class="tg-fine">7 days free, then ' + money(price) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>' +
+        '<p class="tg-guar">Covered by a 30-day money-back guarantee \u2014 full refund, no questions, any time in the first 30 days after your first charge.</p>' +
+        '<p class="tg-legal"><button type="button" class="tg-legal-link" data-tg="privacy">Privacy Policy</button> \u00b7 <button type="button" class="tg-legal-link" data-tg="terms">Terms of Use</button></p>';
     } else {
       var st = readTrial() || {};
       var pn = PLANS[st.plan] ? PLANS[st.plan].name : 'Pro';
-      h = head('You\u2019re in', false) +
+      h = head('You\u2019re in', true) +
         '<div class="tg-big">\u2713</div>' +
         '<h2 class="fr-h tg-center">Your 7-day ' + esc(pn) + ' trial is recorded.</h2>' +
         '<p class="fr-sub tg-center">Billing opens at launch \u2014 no card is needed today and nothing will be charged until then. Everything you\u2019ve built stays saved either way.</p>' +
@@ -16634,15 +16630,11 @@ if (typeof document !== 'undefined' && document.getElementById) {
         var a = b.getAttribute('data-tg');
         if (a === 'next') { state.screen = Math.min(4, state.screen + 1); render(); }
         else if (a === 'close') decline();
+        else if (a === 'privacy') { decline(); try { switchTab('privacy'); } catch (e) {} }
+        else if (a === 'terms') { decline(); try { switchTab('terms'); } catch (e) {} }
         else if (a === 'cycle') { state.cycle = state.cycle === 'annual' ? 'monthly' : 'annual'; render(); }
         else if (a === 'start') startTrial();
         else if (a === 'done') closeGate();
-      });
-    });
-    body.querySelectorAll('[data-plan]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        state.plan = b.getAttribute('data-plan');
-        render();
       });
     });
   }
