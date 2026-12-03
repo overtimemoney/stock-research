@@ -301,6 +301,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
 }
 .alert.warn { background: var(--alert-warn-bg); border: 1.5px solid var(--amber2); color: var(--alert-warn-ink); }
 .alert.ok { background: var(--alert-ok-bg); border: 1.5px solid var(--alert-ok-line); color: var(--alert-ok-ink); }
+.qm-gdot-hit { cursor: pointer; }
 .chart-wrap { width: 100%; }
 .px-range-h { display: flex; align-items: center; }
 .px-range-wrap { position: relative; margin-left: auto; }

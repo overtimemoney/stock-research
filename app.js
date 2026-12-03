@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261203011047';
+var APP_BUILD = 'stock-research-20261203031353';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -516,7 +516,7 @@ async function fetchStock(ticker, opts) {
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
     var resp = await fetch(BIZ_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
       body: JSON.stringify({
         ticker: T,
         name: d.companyName || T,
@@ -560,7 +560,7 @@ async function fetchStock(ticker, opts) {
       var ctrl = ('AbortController' in window) ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
       try {
-        var resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined });
+        var resp = await fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()), body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined });
         if (timer) clearTimeout(timer);
         if (!resp.ok) return null;
         return await resp.json();
@@ -4040,6 +4040,20 @@ var FILSUM_URL = 'https://api.mispricedstocks.app/filing-summary';
 var PRO_CHECK_URL = 'https://api.mispricedstocks.app/pro-check';
 var PRO_KEY = 'sr_pro_v1';
 function srPro() { var p = lsGet(PRO_KEY, null); return !!(p && p.pro); }
+/* Sign-in gate (2026-12-02): the Worker's AI-generation and
+ * accumulated-data routes (Deep Dive, the More-section reads, call
+ * and filing summaries, score history, alerts) now require the
+ * account token, so a copied front end cannot run on this Worker.
+ * Signed in: send the session token with those calls. Signed out:
+ * send nothing -- the route's refusal lands exactly where a network
+ * failure lands today, and the section keeps its lock or stays
+ * quietly empty, same as before the gate existed. */
+async function srAuthHeaders() {
+  try {
+    var t = (typeof window.srSyncAccessToken === 'function') ? await window.srSyncAccessToken() : null;
+    return t ? { 'Authorization': 'Bearer ' + t } : {};
+  } catch (e) { return {}; }
+}
 async function refreshProStatus() {
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
@@ -4112,7 +4126,7 @@ async function ceoPrevFor(name, company, extract) {
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
     var resp = await fetch(CEOPREV_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
       body: JSON.stringify({ name: name, company: company || '', extract: String(extract || '').slice(0, 12000) }),
       signal: ctrl ? ctrl.signal : undefined
     });
@@ -4205,7 +4219,7 @@ async function swotFetch(d) {
   try {
     var resp = await fetch(AI_SWOT_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
       body: JSON.stringify(swotPayload(d)),
       signal: ctrl ? ctrl.signal : undefined
     });
@@ -4270,7 +4284,7 @@ async function loadScoreHistory(d) {
   if (!$('sc-hist-v') && !$('sc-hist-s')) return;
   var data = null;
   try {
-    var resp = await fetch('https://api.mispricedstocks.app/score-history?ticker=' + encodeURIComponent(d.ticker));
+    var resp = await fetch('https://api.mispricedstocks.app/score-history?ticker=' + encodeURIComponent(d.ticker), { headers: await srAuthHeaders() });
     if (resp && resp.ok) data = await resp.json();
   } catch (e) {}
   if (!data || !Array.isArray(data.series) || !data.series.length) return;
@@ -7040,19 +7054,23 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
       if (gmin < 0) out += '<line x1="' + padX + '" y1="' + gyOf(0).toFixed(1) + '" x2="' + (w - padX) + '" y2="' + gyOf(0).toFixed(1) + '" stroke="#6b6455" stroke-width="1" stroke-dasharray="4 4"/>';
       var runs = [], run = [], lastPt = null;
       pts.forEach(function (p, i) {
-        if (isNum(gline.vals[i])) run.push({ x: padX + i * bw + bw / 2, y: gyOf(gline.vals[i]), v: gline.vals[i] });
+        if (isNum(gline.vals[i])) run.push({ x: padX + i * bw + bw / 2, y: gyOf(gline.vals[i]), v: gline.vals[i], i: i });
         else { if (run.length) runs.push(run); run = []; }
       });
       if (run.length) runs.push(run);
       runs.forEach(function (r) {
         if (r.length > 1) out += '<polyline points="' + r.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ') + '" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-        r.forEach(function (q) { out += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="3.2" fill="var(--gold)" stroke="var(--bg)" stroke-width="1.2"/>'; });
+        r.forEach(function (q) { out += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="3.2" fill="var(--gold)" stroke="var(--bg)" stroke-width="1.2"/><circle class="qm-gdot-hit" data-gdot="' + q.i + '" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="15" fill="#000" fill-opacity="0"/>'; });
         if (r.length) lastPt = r[r.length - 1];
       });
-      if (lastPt) {
-        var gtxt = (lastPt.v >= 0 ? '+' : '') + fmtNum(lastPt.v, 1) + (gline.isPts ? ' pts' : '%');
-        var anchor = lastPt.x > w - 110 ? 'end' : 'middle';
-        out += '<text class="qm-gline-tag" x="' + lastPt.x.toFixed(1) + '" y="' + Math.max(14, lastPt.y - 10).toFixed(1) + '" text-anchor="' + anchor + '" font-size="15" font-weight="800" fill="var(--gold)">' + esc(gtxt) + '</text>';
+      var selPt = null;
+      if (isNum(gline.sel)) runs.forEach(function (r) { r.forEach(function (q) { if (q.i === gline.sel) selPt = q; }); });
+      var tagPt = selPt || lastPt;
+      if (tagPt) {
+        if (selPt) out += '<circle cx="' + selPt.x.toFixed(1) + '" cy="' + selPt.y.toFixed(1) + '" r="7" fill="none" stroke="var(--gold)" stroke-width="2"/>';
+        var gtxt = (tagPt.v >= 0 ? '+' : '') + fmtNum(tagPt.v, 1) + (gline.isPts ? ' pts' : '%');
+        var anchor = tagPt.x > w - 110 ? 'end' : (tagPt.x < 110 ? 'start' : 'middle');
+        out += '<text class="qm-gline-tag" x="' + tagPt.x.toFixed(1) + '" y="' + Math.max(14, tagPt.y - 10).toFixed(1) + '" text-anchor="' + anchor + '" font-size="15" font-weight="800" fill="var(--gold)">' + esc(gtxt) + '</text>';
       }
       out += '</g>';
     }
@@ -7159,6 +7177,8 @@ var QM_MEANS = {
 var SEGMENTS_URL = 'https://api.mispricedstocks.app/segments';
 var qmView = 'values';
 var qmGLine = false;
+var qmGdotSel = null;   // tapped growth-line dot (pts index); its % tag replaces the end tag
+var qmGdotCtx = '';     // metric/freq/view/window the selection belongs to
 var qmPair = true;
 var qmMLine = true;
 var qmMode = 'grid';
@@ -8271,10 +8291,12 @@ function renderQmDetail() {
    * full series and aligned to the shown bars by period index, so
    * the window's first bar still gets its line point. Reported
    * bars only -- estimates carry no growth point. */
+  var gdotCtx = [d.ticker, qmMetric, qmFreq, view, qmWin].join('|');
+  if (gdotCtx !== qmGdotCtx) { qmGdotCtx = gdotCtx; qmGdotSel = null; }
   var gline = null;
   if (view === 'values' && qmGLine) {
     var glb = qmFreq === 'y' ? 1 : 4;
-    gline = { isPts: M.kind === 'pct', vals: pts.map(function (p) {
+    gline = { isPts: M.kind === 'pct', sel: qmGdotSel, vals: pts.map(function (p) {
       if (p.kind !== 'actual' || !isNum(p.gi)) return null;
       var v = raw[p.gi], pv = (p.gi - glb >= 0) ? raw[p.gi - glb] : null;
       if (!isNum(v) || !isNum(pv) || pv === 0) return null;
@@ -8317,6 +8339,23 @@ function renderQmDetail() {
   var per = qmFreq === 'y' ? 'years' : 'quarters';
   var note = $('qm-note');
   note.textContent = QM_MEANS[qmMetric] || '';
+  /* Growth-dot taps (Justin's ask, 2026-12-02): tapping a dot on the
+   * growth line shows that point's percentage; tapping it again, or
+   * tapping anywhere else on the chart, puts the tag back on the
+   * last point. Delegated once on the persistent container. */
+  var qc = $('qm-chart');
+  if (qc && !qc.dataset.gdotBound) {
+    qc.dataset.gdotBound = '1';
+    qc.addEventListener('click', function (e) {
+      var hit = (e.target && e.target.closest) ? e.target.closest('[data-gdot]') : null;
+      if (hit) {
+        var gi = parseInt(hit.getAttribute('data-gdot'), 10);
+        qmGdotSel = (qmGdotSel === gi) ? null : gi;
+      } else if (qmGdotSel !== null) qmGdotSel = null;
+      else return;
+      renderQmDetail();
+    });
+  }
 }
 
 /* Yearly estimate labels continue the reported fiscal years:
@@ -11594,7 +11633,7 @@ async function loadTxSummary(T, Q) {
   zone.innerHTML = workNoteHtml('Writing the call summary', 'Reading the full earnings call first — what happened, the outlook, and the watch-outs. The first write can take up to a minute.') + sklLinesHtml(3);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
-    var r = await fetch(TXSUM_URL + '?t=' + encodeURIComponent(T) + (Q ? '&q=' + encodeURIComponent(Q) : '') + (uid ? '&u=' + encodeURIComponent(uid) : ''));
+    var r = await fetch(TXSUM_URL + '?t=' + encodeURIComponent(T) + (Q ? '&q=' + encodeURIComponent(Q) : '') + (uid ? '&u=' + encodeURIComponent(uid) : ''), { headers: await srAuthHeaders() });
     var j = await r.json();
     var z = $('tx-sum-zone');
     if (!z) return;
@@ -11815,7 +11854,7 @@ async function loadFilSummary(T) {
   zone.innerHTML = workNoteHtml('Writing the filing summary', 'Reading the newest annual or quarterly report first — what changed, the numbers that matter, and the watch-outs. The first write can take up to a minute.') + sklLinesHtml(3);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
-    var r = await fetch(FILSUM_URL + '?t=' + encodeURIComponent(T) + (uid ? '&u=' + encodeURIComponent(uid) : ''));
+    var r = await fetch(FILSUM_URL + '?t=' + encodeURIComponent(T) + (uid ? '&u=' + encodeURIComponent(uid) : ''), { headers: await srAuthHeaders() });
     var j = await r.json();
     var z = $('fil-sum-zone');
     if (!z || !stmtState || stmtState.T !== T) return;
@@ -16843,7 +16882,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
   }
   async function post(path, payload) {
     var resp = await fetch(RELAY + path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
       body: JSON.stringify(payload)
     });
     if (!resp || !resp.ok) throw new Error('relay ' + (resp ? resp.status : 'down'));
