@@ -961,6 +961,20 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
  * themes. */
 .ob-overlay { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--ink); height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); max-height: 100dvh; }
 .ob-overlay[hidden] { display: none; }
+/* Calibration (2026-12-02): reuses the quiz overlay shell; its two
+ * pages are one idea each — a short prompt and big full-width
+ * tappable rows. Tapping a row IS the navigation (no Next button). */
+.cal-overlay { z-index: 204; }
+.cal-progress { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; }
+.cal-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.cal-bar-fill { height: 100%; width: 50%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
+.cal-step-label { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.cal-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: clamp(24px, 9vh, 88px); }
+.cal-page[hidden] { display: none; }
+.cal-q { margin-bottom: 20px; }
+.cal-opts { display: flex; flex-direction: column; gap: 10px; }
+.cal-opt { font: inherit; font-size: 15px; font-weight: 800; text-align: left; display: flex; align-items: center; min-height: 58px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s var(--ease-out); }
+.cal-opt:active { transform: scale(.98); }
 /* Top padding clears the frosted top strip with room to spare:
  * at 8px the quiz kicker sat ~5px under the strip's gold line
  * and read as blurred on device (Justin's screenshot,
@@ -995,16 +1009,20 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-verdict.good { color: var(--good); }
 .ob-picked { font-size: 15px; font-weight: 700; color: var(--muted); text-align: center; margin: 0 0 10px; }
 .ob-reveal-big { font-size: 28px; text-align: center; margin: 0 0 12px; }
-.ob-setup-big { font-size: 28px; text-align: center; margin: 0 0 8px; }
+.ob-setup-big { font-size: 40px; text-align: center; margin: 0 0 8px; }
 .ob-setup-line { font-size: 15px; font-weight: 700; line-height: 1.38; color: var(--ink2); text-align: center; margin: 0; }
 /* The final body flexes to fill the page so Enter the app can
  * anchor at the bottom on the shared --cta-bottom line, while
  * the punchline and disclaimer stay up under the chart. */
 .ob-final-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .ob-h { font-size: 28px; line-height: 1.22; margin: 2px 0 6px; }
-.ob-context { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 8px; box-shadow: 0 2px 14px var(--shadow); }
+/* Duolingo simplification (2026-12-02): the setup-1 fact no longer
+ * sits in a bordered card — one short line on the bare background,
+ * the big number as the hero, the paid-in line quiet underneath. */
+.ob-context { background: transparent; border: none; border-radius: 0; padding: 0; margin: 0 0 8px; box-shadow: none; text-align: center; }
 .ob-context p { margin: 0; font-size: 15px; line-height: 1.42; color: var(--ink2); }
 .ob-big { font-size: 28px; font-weight: 900; letter-spacing: -.01em; line-height: 1.08; margin: 3px 0; }
+.ob-context .ob-big { font-size: 38px; margin: 10px 0 8px; }
 .ob-context .ob-small { font-size: 12px; color: var(--muted); }
 .ob-chart-card { flex: 1 1 auto; min-height: 110px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 6px; margin: 0 0 8px; box-shadow: 0 2px 14px var(--shadow); }
 #ob-chart { display: block; flex: 1 1 auto; min-height: 0; width: 100%; }
@@ -1015,9 +1033,11 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-legend { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 2px 0; }
 .ob-leg { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--ink2); }
 .ob-leg i { display: inline-block; width: 18px; height: 3.5px; border-radius: 99px; flex: 0 0 auto; }
-.ob-q { font-size: 15px; font-weight: 700; line-height: 1.38; margin: 0 0 8px; }
-.ob-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ob-opt { font: inherit; font-size: 15px; font-weight: 800; text-align: center; display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s var(--ease-out), min-height .2s var(--ease-out); }
+.ob-q { font-size: 28px; font-weight: 800; line-height: 1.22; margin: 2px 0 6px; }
+/* Duolingo simplification (2026-12-02): answers are big full-width
+ * tappable rows, one per line — not a 2x2 grid of small chips. */
+.ob-opts { display: grid; grid-template-columns: 1fr; gap: 9px; }
+.ob-opt { font: inherit; font-size: 15px; font-weight: 800; text-align: center; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s var(--ease-out), min-height .2s var(--ease-out); }
 .ob-opt:active { transform: scale(.98); }
 .ob-opts.locked .ob-opt { pointer-events: none; cursor: default; min-height: 38px; font-size: 15px; }
 .ob-opt.dim { opacity: .4; }
@@ -1540,6 +1560,31 @@ select { min-height: 48px; }
 .fr-stage.done .fr-dot { border-color: var(--good); background: var(--good); color: #fff; }
 .fr-stage.done .fr-dot::after { content: none; }
 @keyframes fr-pulse { 0%, 100% { transform: scale(.7); opacity: .6; } 50% { transform: scale(1.15); opacity: 1; } }
+/* Plan delivery / proof / commitment (2026-12-02, Partain steps
+ * 2/4/5/3): the post-building screens inside the first-run overlay.
+ * The plan lists the picks the building moment just scored; the
+ * recap lists only what is actually true for this user; the proof
+ * screen shows the day's real #1 scan pick; the commitment screen
+ * is one pledge and one gold button. */
+.fr-plan-pick { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--row-line); }
+.fr-plan-pick:last-of-type { border-bottom: 0; }
+.fr-plan-id { display: flex; flex-direction: column; min-width: 0; }
+.fr-plan-t { font-size: 15px; font-weight: 800; }
+.fr-plan-n { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-plan-score { margin-left: auto; font-size: 22px; font-weight: 900; flex: 0 0 auto; }
+.fr-recap { margin-top: 16px; }
+.fr-recap-line { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; padding: 6px 0; }
+.fr-recap-dot { color: var(--good); font-weight: 900; flex: 0 0 auto; }
+.fr-proof-pick { text-align: center; padding: 16px 0 4px; }
+.fr-proof-t { font-size: 15px; font-weight: 800; letter-spacing: .06em; }
+.fr-proof-n { font-size: 15px; color: var(--muted); margin-top: 2px; }
+.fr-proof-score { font-size: 56px; font-weight: 900; line-height: 1.05; margin: 8px 0 4px; }
+.fr-proof-reason { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink2); text-align: center; margin: 0 0 6px; }
+.fr-proof-count { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; margin: 0; }
+.fr-pledge { font-size: 28px; font-weight: 800; line-height: 1.28; text-align: center; margin: 12px 0 6px; }
+.fr-testimonial { margin-top: 18px; text-align: center; }
+.fr-testimonial blockquote { font-size: 15px; line-height: 1.45; color: var(--ink2); margin: 0 0 6px; }
+.fr-testimonial figcaption { font-size: 12px; font-weight: 700; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .fr-stage.on .fr-dot::after { animation: none; } }
 /* Trial gate screens */
 .tg-preview { background: var(--alert-warn-bg); color: var(--alert-warn-ink); border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700; margin-bottom: 14px; text-align: center; }

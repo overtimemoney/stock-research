@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261203031554';
+var APP_BUILD = 'stock-research-20261203054001';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15592,23 +15592,145 @@ if (typeof document !== 'undefined' && document.getElementById) {
       openQuiz('replay');
     });
 
+    /* First-run entry (2026-12-02): calibration runs BEFORE the
+     * quiz in auto mode — two goal questions (srCalibration,
+     * below), then the quiz opens exactly as before. By the time
+     * "Get started" is tapped the calibration module exists; any
+     * failure there must never strand a new user outside the quiz,
+     * so every path falls back to opening the quiz directly. */
+    function startAutoFlow() {
+      try {
+        if (window.srCalibration && typeof window.srCalibration.start === 'function') {
+          window.srCalibration.start(function () { openQuiz('auto'); });
+          return;
+        }
+      } catch (e) {}
+      openQuiz('auto');
+    }
     var seen = false;
     try { seen = !!localStorage.getItem(FLAG); } catch (e) { seen = true; }
     if (!seen) {
       /* Very first open: the Get started welcome page (srWelcome,
-       * above) fronts the quiz. It calls back into openQuiz('auto')
-       * on "Get started" — so the q1 screen tally fires when Q1
-       * actually displays, exactly as before — or completes
-       * onboarding itself if the user signs in with an existing
-       * account. Fallback keeps the old behavior if the welcome
-       * module failed to load for any reason. */
+       * above) fronts the flow. It calls back into startAutoFlow()
+       * on "Get started" — calibration first, then the quiz, so
+       * the q1 screen tally fires when Q1 actually displays,
+       * exactly as before — or completes onboarding itself if the
+       * user signs in with an existing account. Fallback keeps the
+       * old behavior if the welcome module failed to load. */
       if (window.srWelcome && typeof window.srWelcome.gate === 'function') {
-        window.srWelcome.gate(function () { openQuiz('auto'); });
+        window.srWelcome.gate(function () { startAutoFlow(); });
       } else {
-        openQuiz('auto');
+        startAutoFlow();
       }
     }
   } catch (e) {}
+})();
+
+/* ==================== Onboarding calibration (Partain step 1) ====
+ * Two Duolingo-simple screens in front of the quiz on a first run:
+ * "What brings you to Mispriced?" (the goal), then "Be honest —
+ * what usually happens?" (the why). One idea per screen; tapping a
+ * full-width row answers AND advances — there is no Next button
+ * and nothing to read. Answers are stored in sr_goal_v1
+ * ({goal, goalText, why, whyText, ts}) — LOCAL-ONLY, never synced
+ * (kept out of SR_SYNC_DEFS). Screen views broadcast
+ * 'sr-cal-screen' in auto mode (the only mode this module has);
+ * the usage-stats module tallies cal1/cal2 once per session from
+ * it, the same pattern as the quiz screens. Settings quiz replays
+ * never come through here — calibration is first-run only.
+ * Guarded like every onboarding module: a failure falls straight
+ * through to the quiz. */
+(function srCalibration() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof localStorage === 'undefined') return;
+  var KEY = 'sr_goal_v1';
+  var overlay = document.getElementById('cal-overlay');
+  if (!overlay) return;
+  var doneFn = null;
+  var scrollHeld = false;
+
+  function holdScroll() {
+    if (scrollHeld) return;
+    scrollHeld = true;
+    try { window.srScrollLock.lock(); } catch (e) { scrollHeld = false; }
+  }
+  function releaseScroll() {
+    if (!scrollHeld) return;
+    scrollHeld = false;
+    try { window.srScrollLock.unlock(); } catch (e) {}
+  }
+  function readGoal() {
+    try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }
+    catch (e) { return null; }
+  }
+  function writeGoal(patch) {
+    try {
+      var g = readGoal() || {};
+      for (var k in patch) g[k] = patch[k];
+      localStorage.setItem(KEY, JSON.stringify(g));
+    } catch (e) {}
+  }
+  function statScreen(screen) {
+    try {
+      var ev;
+      try { ev = new CustomEvent('sr-cal-screen', { detail: { screen: screen, mode: 'auto' } }); }
+      catch (e2) {
+        ev = document.createEvent('Event');
+        ev.initEvent('sr-cal-screen', true, false);
+        ev.detail = { screen: screen, mode: 'auto' };
+      }
+      window.dispatchEvent(ev);
+    } catch (e) {}
+  }
+  function showPage(n) {
+    var p1 = document.getElementById('cal-page-1');
+    var p2 = document.getElementById('cal-page-2');
+    if (p1) p1.hidden = n !== 1;
+    if (p2) p2.hidden = n !== 2;
+    var fill = document.getElementById('cal-bar-fill');
+    if (fill) fill.style.width = (n * 50) + '%';
+    var label = document.getElementById('cal-step-label');
+    if (label) label.textContent = n === 1 ? 'First, you' : 'One more';
+    statScreen(n === 1 ? 'cal1' : 'cal2');
+  }
+  function finish() {
+    overlay.hidden = true;
+    releaseScroll();
+    var fn = doneFn;
+    doneFn = null;
+    if (fn) { try { fn(); } catch (e) {} }
+  }
+  function bindOpts(id, attr, storeKey, textKey, next) {
+    var wrap = document.getElementById(id);
+    if (!wrap) return;
+    wrap.querySelectorAll('[' + attr + ']').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var patch = {};
+        patch[storeKey] = b.getAttribute(attr);
+        patch[textKey] = b.textContent;
+        writeGoal(patch);
+        next();
+      });
+    });
+  }
+  bindOpts('cal-opts-1', 'data-cal-goal', 'goal', 'goalText', function () { showPage(2); });
+  bindOpts('cal-opts-2', 'data-cal-why', 'why', 'whyText', function () {
+    writeGoal({ ts: Date.now() });
+    finish();
+  });
+
+  window.srCalibration = {
+    /* Called by srOnboarding's first-run entry only. */
+    start: function (proceed) {
+      doneFn = (typeof proceed === 'function') ? proceed : null;
+      overlay.hidden = false;
+      holdScroll();
+      showPage(1);
+    },
+    read: readGoal
+  };
+  /* Test hook (harness only; harmless in production). */
+  window.srGoalState = readGoal;
 })();
 
 /* ==================== First-save account prompt ====================
@@ -16107,6 +16229,13 @@ if (typeof document !== 'undefined' && document.getElementById) {
  *            The onboarding block broadcasts 'sr-quiz-screen' as
  *            each displays; auto mode only, once per session each,
  *            same sessionStorage-flag pattern as 'open'.
+ *   'cal1' / 'cal2' — the calibration screens SHOWN on a first
+ *            run (Partain rebuild, 2026-12-02), broadcast as
+ *            'sr-cal-screen' by the calibration module; once per
+ *            session each, same pattern.
+ *   'commit' — the commitment screen's pledge tap, broadcast as
+ *            'sr-commit' by the first-run module; once per
+ *            session, same pattern.
  * Every call is fire-and-forget and fails silently: counting must
  * never affect the app. */
 (function srUsageStats() {
@@ -16152,6 +16281,20 @@ if (typeof document !== 'undefined' && document.getElementById) {
       } catch (err) {}
     });
   } catch (e) {}
+  try {
+    window.addEventListener('sr-cal-screen', function (e) {
+      try {
+        if (!e || !e.detail || e.detail.mode !== 'auto') return;
+        var s = e.detail.screen;
+        if (s === 'cal1' || s === 'cal2') hitOnce(s);
+      } catch (err) {}
+    });
+  } catch (e) {}
+  try {
+    window.addEventListener('sr-commit', function () {
+      try { hitOnce('commit'); } catch (err) {}
+    });
+  } catch (e) {}
   /* Boot case: on a first launch the quiz can open BEFORE this
    * module loads (the welcome module's fallback path), so the
    * 'sr-quiz-screen' broadcast for the page on screen was missed.
@@ -16188,13 +16331,19 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * ~600ms so it can be read; the whole thing is hard-capped at ~6s
  * and proceeds with whatever loaded by then.
  *
- * Delivery: the flow lands on the seeded Watchlist (entry 1 only —
- * initApp's sr_entries_v1 / sr_start_v1 rules govern later entries,
- * untouched). A 'market' start choice is still honored: the grid
- * runs first, then the user lands on Market with the watchlist
- * seeded. Settings quiz replays (mode 'replay') never show the
- * grid and never re-seed. State is one LOCAL-ONLY key,
- * sr_firstrun_v1 — never synced (kept out of SR_SYNC_DEFS). */
+ * Delivery: since the Partain rebuild (2026-12-02) the building
+ * moment hands off to three more screens inside this overlay —
+ * plan delivery ("Your starting plan" + goal echo + the honest
+ * recap), proof (the day's real #1 scan pick), and commitment
+ * (the pledge) — and only then lands on the seeded Watchlist
+ * (entry 1 only — initApp's sr_entries_v1 / sr_start_v1 rules
+ * govern later entries, untouched). Skippers walk proof +
+ * commitment too, then their Top-10 landing. A 'market' start
+ * choice is still honored: the grid runs first, then the user
+ * lands on Market with the watchlist seeded. Settings quiz
+ * replays (mode 'replay') never show the grid and never re-seed.
+ * State is one LOCAL-ONLY key, sr_firstrun_v1 — never synced
+ * (kept out of SR_SYNC_DEFS). */
 /* Shared document scroll lock (Justin's hard rule, 2026-11-28):
  * while onboarding surfaces are up, the page behind them is fully
  * scroll-locked — html + body overflow hidden, counted so holders
@@ -16278,6 +16427,31 @@ if (typeof document !== 'undefined' && document.getElementById) {
   var selCount = 0;
   var running = false;
 
+  /* Partain rebuild (2026-12-02): after the building moment the
+   * flow no longer lands cold — it walks plan delivery (step 2:
+   * the picks reframed as "Your starting plan", echoing the
+   * calibration goal, with the honest sunk-cost recap of step 5)
+   * -> proof (step 4) -> commitment (step 3) -> the landing the
+   * flow always had. Skippers walk proof -> commitment too, then
+   * their unchanged Top-10 landing. */
+  var GOAL_KEY = 'sr_goal_v1';
+  /* Testimonial slot (step 4): EMPTY by design. Only a real,
+   * permissioned testimonial may ever be placed here —
+   * {quote: '...', name: '...', detail: '...'} — and the proof
+   * screen renders the slot only when one exists. Never invent
+   * one: no fabricated quotes, names, ratings or user counts
+   * anywhere in this flow. */
+  var TESTIMONIAL = null;
+  var flowPicks = [];      /* picks of the current first run */
+  var flowScored = {};     /* ticker -> overall score the building moment computed */
+  var flowScoredCount = 0; /* picks the building moment really scored */
+  var pendingSkip = false; /* the post-grid screens are serving a skipper */
+
+  function readGoal() {
+    try { var r = localStorage.getItem(GOAL_KEY); return r ? JSON.parse(r) : null; }
+    catch (e) { return null; }
+  }
+
   function readState() {
     try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }
     catch (e) { return null; }
@@ -16359,6 +16533,15 @@ if (typeof document !== 'undefined' && document.getElementById) {
   }
 
   function skipGrid() {
+    /* Skippers walk the proof + commitment screens too (2026-12-02)
+     * — the overlay stays up and the landing below happens only
+     * when the commitment tap completes the flow. */
+    pendingSkip = true;
+    flowPicks = [];
+    showProof();
+  }
+
+  function completeSkip() {
     writeState({ stage: 'done', skipped: 1, ts: Date.now() });
     overlay.hidden = true;
     releaseScroll();
@@ -16382,6 +16565,9 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function seedAndBuild() {
     if (running || selCount < 3) return;
     running = true;
+    pendingSkip = false;
+    flowScored = {};
+    flowScoredCount = 0;
     var picks = [];
     PICKS.forEach(function (p) { if (selected[p[0]]) picks.push(p[0]); });
     writeState({ stage: 'building', picks: picks, ts: Date.now() });
@@ -16458,14 +16644,232 @@ if (typeof document !== 'undefined' && document.getElementById) {
         });
         await stageGate(2);
         setStage(2, 'done');
+        /* Record what the building moment REALLY scored, with the
+         * scorecard's own overallScore — the plan screen shows
+         * these numbers and the recap counts only these. */
+        flowScored = {};
+        flowScoredCount = 0;
+        picks.forEach(function (t) {
+          var d = fetched[t];
+          if (!d) return;
+          try {
+            var cc = overallCachedCagr(t, d.price);
+            var v = overallScore(d, cc.cagr);
+            if (isNum(v)) { flowScored[t] = v; flowScoredCount++; }
+          } catch (e) {}
+        });
         await wait(250);
       } catch (e) {}
-      finish();
+      showPlan(picks);
     })();
   }
 
+  /* ---- Plan delivery (Partain step 2 + the step-5 recap) ------
+   * The building moment's output, reframed as the user's plan:
+   * the header, a line echoing the calibration goal, the scored
+   * picks, and a recap of what they have built — a recap line
+   * appears ONLY when it is true for this user. "Your rule set"
+   * is deliberately never claimed here: the commitment screen
+   * comes later in the flow, so at this point it would be false. */
+  function goalEcho() {
+    var g = readGoal();
+    if (!g || !g.goalText) return '';
+    var t = String(g.goalText);
+    return 'Built for: ' + t.charAt(0).toLowerCase() + t.slice(1);
+  }
+
+  function showPlan(picks) {
+    flowPicks = picks.slice();
+    pendingSkip = false;
+    writeState({ stage: 'plan', picks: picks, ts: Date.now() });
+    var echo = goalEcho();
+    var h = '<div class="fr-kicker">Your plan</div>' +
+      '<h2 class="fr-h">Your starting plan</h2>' +
+      (echo ? '<p class="fr-sub">' + esc(echo) + '</p>' : '<p class="fr-sub">Your first watchlist, scored and ready.</p>');
+    picks.forEach(function (t) {
+      var name = t;
+      PICKS.forEach(function (p) { if (p[0] === t) name = p[1]; });
+      h += '<div class="fr-plan-pick">' + logoTile(t, 'lg') +
+        '<span class="fr-plan-id"><span class="fr-plan-t">' + esc(t) + '</span>' +
+        '<span class="fr-plan-n">' + esc(name) + '</span></span>' +
+        (isNum(flowScored[t])
+          ? '<span class="fr-plan-score"' + scanScoreStyle(flowScored[t]) + '>' + flowScored[t] + '</span>'
+          : '<span class="fr-plan-score" style="color:var(--muted)">\u2014</span>') +
+        '</div>';
+    });
+    var recap = '';
+    if (flowScoredCount > 0) {
+      recap += '<div class="fr-recap-line"><span class="fr-recap-dot">\u2713</span><span>' +
+        flowScoredCount + (flowScoredCount === 1 ? ' stock' : ' stocks') + ' scored</span></div>';
+    }
+    var wlSaved = false;
+    try { wlSaved = getWatchlist().length > 0; } catch (e) {}
+    if (wlSaved) {
+      recap += '<div class="fr-recap-line"><span class="fr-recap-dot">\u2713</span><span>Watchlist saved</span></div>';
+    }
+    if (recap) h += '<div class="fr-recap">' + recap + '</div>';
+    h += '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-plan-next">Continue</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    holdScroll();
+    var nx = document.getElementById('fr-plan-next');
+    if (nx) nx.addEventListener('click', function () { showProof(); });
+  }
+
+  /* ---- Proof (Partain step 4) ----------------------------------
+   * Proof-of-work instead of testimonials: the day's real #1 scan
+   * pick, its score, a one-line reason built from its own scan
+   * record, and how many stocks the scan covered — all read from
+   * the same state the Watchlist scan card renders, never
+   * invented. The testimonial slot below renders ONLY when a real
+   * testimonial is placed in the TESTIMONIAL constant above. */
+  function proofData() {
+    var ORDER = ['tot', 'spx', 'rut'];
+    var best = null, bestIx = null, covered = 0;
+    function takeBest(results) {
+      for (var i = 0; i < ORDER.length; i++) {
+        var rows = results[ORDER[i]] || [];
+        if (rows.length) { best = rows[0]; bestIx = ORDER[i]; return; }
+      }
+    }
+    function takeCovered(scored) {
+      var n = 0;
+      for (var k in scored) { if (isNum(scored[k])) n += scored[k]; }
+      return n;
+    }
+    try {
+      var snap = scanGetChecked();
+      if (snap && snap.results) {
+        takeBest(snap.results);
+        if (snap.scored) covered = takeCovered(snap.scored);
+      }
+    } catch (e) {}
+    if (!best || !covered) {
+      try {
+        var s = getScan();
+        if (s) {
+          if (!best && s.results) takeBest(s.results);
+          if (!covered && s.idx) {
+            var n2 = 0;
+            SCAN_IDXS.forEach(function (ix) {
+              var z = s.idx[ix.key];
+              if (z && z.started !== false && isNum(z.scored)) n2 += z.scored;
+            });
+            if (n2) covered = n2;
+          }
+        }
+      } catch (e) {}
+    }
+    if (!best) {
+      /* Last resort: the rendered scan card's first row. */
+      try {
+        var row = document.querySelector('#scan-card .scan-row');
+        if (row) {
+          var tEl = row.querySelector('.scan-tline b');
+          var scEl = row.querySelector('.scan-score');
+          var nmEl = row.querySelector('.scan-nm');
+          if (tEl && scEl) {
+            best = { t: tEl.textContent, name: nmEl ? nmEl.textContent : '', score: parseInt(scEl.textContent, 10) };
+            bestIx = 'tot';
+          }
+        }
+      } catch (e) {}
+    }
+    return { pick: best, fromTot: bestIx === 'tot', covered: covered };
+  }
+
+  function proofReason(p, fromTot) {
+    var r = fromTot
+      ? 'The top score in today\u2019s scan \u2014 Value and Safety, with the math shown.'
+      : 'The top score in its index in today\u2019s scan \u2014 Value and Safety, with the math shown.';
+    if (p && isNum(p.cagr)) {
+      r += ' Projected growth ' + (p.cagr >= 0 ? '+' : '') + Math.round(p.cagr) + '%/yr.';
+    }
+    return r;
+  }
+
+  function showProof() {
+    writeState({ stage: 'proof', ts: Date.now() });
+    var d = proofData();
+    var h = '<div class="fr-kicker">Proof, not promises</div>' +
+      '<h2 class="fr-h">Scored from today\u2019s real scan</h2>';
+    if (d.pick) {
+      var p = d.pick;
+      h += '<div class="fr-proof-pick"><div class="fr-proof-t">' + esc(p.t) + '</div>' +
+        (p.name ? '<div class="fr-proof-n">' + esc(p.name) + '</div>' : '') +
+        '<div class="fr-proof-score"' + (isNum(p.score) ? scanScoreStyle(p.score) : '') + '>' +
+        (isNum(p.score) ? p.score : '\u2014') + '</div></div>' +
+        '<p class="fr-proof-reason">' + esc(proofReason(p, d.fromTot)) + '</p>' +
+        (d.covered ? '<p class="fr-proof-count">From a scan of ' + d.covered.toLocaleString('en-US') + ' stocks today</p>' : '');
+    } else {
+      h += '<p class="fr-sub">Today\u2019s scan is still running \u2014 your Top 10 will be waiting on your Watchlist.</p>';
+    }
+    if (TESTIMONIAL && TESTIMONIAL.quote && TESTIMONIAL.name) {
+      h += '<figure class="fr-testimonial"><blockquote>\u201c' + esc(TESTIMONIAL.quote) + '\u201d</blockquote>' +
+        '<figcaption>' + esc(TESTIMONIAL.name) + (TESTIMONIAL.detail ? ' \u2014 ' + esc(TESTIMONIAL.detail) : '') + '</figcaption></figure>';
+    }
+    h += '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-proof-next">Continue</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    holdScroll();
+    var nx = document.getElementById('fr-proof-next');
+    if (nx) nx.addEventListener('click', function () { showCommitment(); });
+  }
+
+  /* ---- Commitment (Partain step 3) ------------------------------
+   * One pledge, tied to why they came, and one gold button. The
+   * tap is the commitment: it marks the rule in sr_goal_v1 and
+   * broadcasts 'sr-commit' for the usage tally. Notifications are
+   * NOT fake-prompted: a "Turn on alerts" action appears only
+   * where the existing alerts plumbing can genuinely run — the
+   * installed app with a signed-in account (the daily check is
+   * keyed by account id) — and it drives that plumbing's own
+   * toggle handler. Everywhere else it is omitted, silently; the
+   * opt-in still lives in Settings -> Alerts. */
+  function showCommitment() {
+    writeState({ stage: 'commit', ts: Date.now() });
+    var h = '<div class="fr-kicker">Your rule</div>' +
+      '<p class="fr-pledge">Before I buy a stock, I\u2019ll check its score first.</p>' +
+      '<p class="fr-sub" style="text-align:center">One check, every time \u2014 that\u2019s the whole habit Mispriced is built around.</p>';
+    var canAlerts = false;
+    try {
+      var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+      canAlerts = !!(standalone && uid && document.getElementById('alerts-toggle'));
+    } catch (e) {}
+    if (canAlerts) {
+      h += '<button type="button" class="fr-skip" id="fr-alerts">Turn on alerts</button>';
+    }
+    h += '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-commit-btn">That\u2019s my rule</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    holdScroll();
+    var ab = document.getElementById('fr-alerts');
+    if (ab) ab.addEventListener('click', function () {
+      try { document.getElementById('alerts-toggle').click(); } catch (e) {}
+      ab.textContent = 'Alerts setup started \u2014 finish any prompt that appears';
+      ab.disabled = true;
+    });
+    var cb = document.getElementById('fr-commit-btn');
+    if (cb) cb.addEventListener('click', function () {
+      try {
+        var g = readGoal() || {};
+        g.rule = 1;
+        g.ruleTs = Date.now();
+        localStorage.setItem(GOAL_KEY, JSON.stringify(g));
+      } catch (e) {}
+      try {
+        var ev;
+        try { ev = new CustomEvent('sr-commit', { detail: {} }); }
+        catch (e2) { ev = document.createEvent('Event'); ev.initEvent('sr-commit', true, false); }
+        window.dispatchEvent(ev);
+      } catch (e) {}
+      if (pendingSkip) completeSkip(); else completeFlow();
+    });
+  }
+
   var finishedFlag = false;
-  function finish() {
+  function completeFlow() {
     writeState({ stage: 'done', ts: Date.now() });
     overlay.hidden = true;
     releaseScroll();

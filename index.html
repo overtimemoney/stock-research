@@ -726,7 +726,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
     </div>
     <h2 class="gs-h">Know what a stock is worth — and what could go wrong — before you buy.</h2>
     <p class="gs-sub">Value &amp; Safety scores with the math shown, for any stock.</p>
-    <p class="gs-effort">Starts with 2 quick questions — about 30 seconds.</p>
+    <p class="gs-effort">Starts with a few quick questions — about a minute.</p>
     <div class="gs-actions">
       <button id="gs-start" class="btn-gold wide" type="button">Get started</button>
       <button id="gs-signin" class="gs-signin" type="button">I already have an account</button>
@@ -735,6 +735,42 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
   </div>
 </div>
 <button id="gs-back" class="gs-back" type="button" hidden>&#8249; Back</button>
+
+<!-- Onboarding calibration (2026-12-02, Partain step 1): two
+     Duolingo-simple screens in front of the 5% Quiz on a first run
+     only — goal first, then the honest why. One idea per screen,
+     big full-width tappable rows, no cards, no paragraphs. Answers
+     live in sr_goal_v1 (local-only, never synced). Driven by the
+     srCalibration module in app.js; Settings quiz replays never
+     show it. -->
+<div id="cal-overlay" class="ob-overlay cal-overlay" hidden role="dialog" aria-modal="true" aria-label="Before we start">
+  <div class="ob-scroll">
+    <div class="ob-inner">
+      <div class="cal-progress">
+        <div class="cal-bar"><div class="cal-bar-fill" id="cal-bar-fill"></div></div>
+        <span class="cal-step-label" id="cal-step-label">First, you</span>
+      </div>
+      <div id="cal-page-1" class="cal-page">
+        <h2 class="ob-h cal-q">What brings you to Mispriced?</h2>
+        <div class="cal-opts" id="cal-opts-1">
+          <button class="cal-opt" type="button" data-cal-goal="grow">Grow my savings</button>
+          <button class="cal-opt" type="button" data-cal-goal="stop-guessing">Stop guessing which stocks to buy</button>
+          <button class="cal-opt" type="button" data-cal-goal="check-own">Check stocks I already own</button>
+          <button class="cal-opt" type="button" data-cal-goal="learn">Learn how investing works</button>
+        </div>
+      </div>
+      <div id="cal-page-2" class="cal-page" hidden>
+        <h2 class="ob-h cal-q">Be honest — what usually happens?</h2>
+        <div class="cal-opts" id="cal-opts-2">
+          <button class="cal-opt" type="button" data-cal-why="tips">I buy on tips and hope</button>
+          <button class="cal-opt" type="button" data-cal-why="unsure">I research, but I never feel sure</button>
+          <button class="cal-opt" type="button" data-cal-why="hold-losers">I hold stocks I should probably sell</button>
+          <button class="cal-opt" type="button" data-cal-why="starting">Nothing yet — I'm just starting</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Onboarding: "The 5% Quiz". A fixed full-screen layer above the app
      shell, shown once on first launch (localStorage flag sr_onboard_v1,
