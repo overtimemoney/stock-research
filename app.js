@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261202235919';
+var APP_BUILD = 'stock-research-20261203002601';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3018,8 +3018,8 @@ function barChartSVG(pts, w, h) {
     var fillAttr = p.kind === 'actual' ? 'style="fill:var(--chart-actual)"' : 'fill="url(#goldGrad)"';
     out += '<rect class="eps-bar" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + bwid + '" height="' + Math.max(bh, 1.5) + '" rx="4" ' + fillAttr + '/>';
     var vy = p.eps >= 0 ? y - 5 : y + bh + 13;
-    out += '<text x="' + (x + bwid / 2) + '" y="' + vy + '" text-anchor="middle" font-size="12.5" font-weight="800" style="fill:var(--chart-val)">' + fmtNum(p.eps, Math.abs(p.eps) >= 100 ? 0 : 2) + '</text>';
-    out += '<text x="' + (x + bwid / 2) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#77705f">' + esc(p.label) + (p.kind === 'est' ? ' est' : '') + '</text>';
+    out += '<text x="' + (x + bwid / 2) + '" y="' + vy + '" text-anchor="middle" font-size="12" font-weight="800" style="fill:var(--chart-val)">' + fmtNum(p.eps, Math.abs(p.eps) >= 100 ? 0 : 2) + '</text>';
+    out += '<text x="' + (x + bwid / 2) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#77705f">' + esc(p.label) + (p.kind === 'est' ? ' est' : '') + '</text>';
   });
   /* Full-column tap targets over the bars (Justin's ask,
    * 2026-11-28): tapping a forecast bar shows how many analysts'
@@ -3309,11 +3309,11 @@ function pxChartSVG(d, win, slice) {
   if (isNum(d.high52) && spanDays <= 400) {
     var hy = Y(Math.min(d.high52, max));
     out += '<g class="px-hi52"><line class="px-hi-line" x1="' + padX + '" y1="' + hy + '" x2="' + (W - padX) + '" y2="' + hy + '" stroke="#B46A11" stroke-width="1.4" stroke-dasharray="5 4"/>' +
-      '<text class="px-hi-lab" x="' + (W - padX) + '" y="' + (hy - 4) + '" text-anchor="end" font-size="11" font-weight="800" fill="#B46A11">52-wk high ' + fmtMoney(d.high52) + '</text></g>';
+      '<text class="px-hi-lab" x="' + (W - padX) + '" y="' + (hy - 4) + '" text-anchor="end" font-size="12" font-weight="800" fill="#B46A11">52-wk high ' + fmtMoney(d.high52) + '</text></g>';
   }
   out += '<polyline class="px-line" points="' + line + '" fill="none" style="stroke:var(--chart-line)" stroke-width="2.2" stroke-linejoin="round"/>';
-  out += '<text class="px-lab-l" x="' + padX + '" y="' + (H - 5) + '" font-size="11" font-weight="700" fill="#77705f">' + pxDateLabel(win.start, spanDays) + '</text>' +
-    '<text class="px-lab-r" x="' + (W - padX) + '" y="' + (H - 5) + '" text-anchor="end" font-size="11" font-weight="700" fill="#77705f">' + pxRightLabel(d, win, slice) + '</text>';
+  out += '<text class="px-lab-l" x="' + padX + '" y="' + (H - 5) + '" font-size="12" font-weight="700" fill="#77705f">' + pxDateLabel(win.start, spanDays) + '</text>' +
+    '<text class="px-lab-r" x="' + (W - padX) + '" y="' + (H - 5) + '" text-anchor="end" font-size="12" font-weight="700" fill="#77705f">' + pxRightLabel(d, win, slice) + '</text>';
   out += '<g class="px-scrub" style="display:none"><line class="px-scrub-line" y1="' + padT + '" y2="' + (H - padB) + '" stroke-width="1" stroke-dasharray="4 4" style="stroke:var(--muted)"/>' +
     '<circle class="px-scrub-halo" r="11" style="fill:var(--chart-line)" opacity=".18"/><circle class="px-scrub-dot" r="5.6" style="fill:var(--chart-line)" stroke="#0d0d0f" stroke-width="1.6"/></g>' +
     '<rect class="px-scrub-zone" x="0" y="0" width="' + W + '" height="' + (H - padB + 4) + '" fill="transparent" style="touch-action:none"/>';
@@ -7052,7 +7052,7 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
       if (lastPt) {
         var gtxt = (lastPt.v >= 0 ? '+' : '') + fmtNum(lastPt.v, 1) + (gline.isPts ? ' pts' : '%');
         var anchor = lastPt.x > w - 110 ? 'end' : 'middle';
-        out += '<text class="qm-gline-tag" x="' + lastPt.x.toFixed(1) + '" y="' + Math.max(14, lastPt.y - 10).toFixed(1) + '" text-anchor="' + anchor + '" font-size="13.5" font-weight="800" fill="var(--gold)">' + esc(gtxt) + '</text>';
+        out += '<text class="qm-gline-tag" x="' + lastPt.x.toFixed(1) + '" y="' + Math.max(14, lastPt.y - 10).toFixed(1) + '" text-anchor="' + anchor + '" font-size="15" font-weight="800" fill="var(--gold)">' + esc(gtxt) + '</text>';
       }
       out += '</g>';
     }
@@ -7076,7 +7076,7 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
       [mmax, (mmax + mmin) / 2, mmin].forEach(function (tv) {
         var ty = myOf(tv);
         out += '<line x1="' + padX + '" y1="' + ty.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + ty.toFixed(1) + '" stroke="#2c2a24" stroke-width="1"/>';
-        out += '<text x="' + (w - 3) + '" y="' + (ty + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + mline.color + '">' + esc(mline.fmt(tv)) + '</text>';
+        out += '<text x="' + (w - 3) + '" y="' + (ty + 4).toFixed(1) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + mline.color + '">' + esc(mline.fmt(tv)) + '</text>';
       });
       var mruns = [], mrun = [];
       pts.forEach(function (p, i) {
@@ -7090,7 +7090,7 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
           out += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="3.2" fill="' + mline.color + '" stroke="var(--bg)" stroke-width="1.2"/>';
           if ((pts.length - 1 - q.i) % labStride === 0) {
             var anchor = q.x > w - padR - 60 ? 'end' : 'middle';
-            out += '<text x="' + q.x.toFixed(1) + '" y="' + Math.max(12, q.y - 9).toFixed(1) + '" text-anchor="' + anchor + '" font-size="12.5" font-weight="700" fill="' + mline.color + '">' + esc(mline.fmt(q.v)) + '</text>';
+            out += '<text x="' + q.x.toFixed(1) + '" y="' + Math.max(12, q.y - 9).toFixed(1) + '" text-anchor="' + anchor + '" font-size="12" font-weight="700" fill="' + mline.color + '">' + esc(mline.fmt(q.v)) + '</text>';
           }
         });
       });
@@ -7446,7 +7446,7 @@ function qmStackedSVG(data, key, mini) {
     }
     var tot = data.total && data.total[key] ? data.total[key][yi] : null;
     if (isNum(tot) && !mini) {
-      out += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' + (zeroY - (tops[yi].pos / span) * (h - padT - padB) - 8).toFixed(1) + '" text-anchor="middle" font-size="19" font-weight="800" style="fill:var(--chart-val)">' + esc(fmtMoneyShort(tot)) + '</text>';
+      out += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' + (zeroY - (tops[yi].pos / span) * (h - padT - padB) - 8).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="800" style="fill:var(--chart-val)">' + esc(fmtMoneyShort(tot)) + '</text>';
     }
     if (!mini || yi === 0 || yi === years.length - 1) {
       out += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="' + (mini ? 12 : 15) + '" font-weight="700" fill="#8a8271">' + y + '</text>';
@@ -7508,7 +7508,7 @@ function qmPairsSVG(pairs, mini) {
   var span = (max - min) || 1;
   var bw = (w - padX * 2) / pairs.length;
   var zeroY = padT + (max / span) * (h - padT - padB);
-  var lfs = mini ? (pairs.length > 6 ? 10.5 : 11.5) : (pairs.length > 6 ? 14 : 15.5);
+  var lfs = mini ? 12 : 15;
   var out = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Reported versus estimated EPS">';
   out += '<line x1="' + padX + '" y1="' + zeroY + '" x2="' + (w - padX) + '" y2="' + zeroY + '" stroke="#3a372d" stroke-width="1"/>';
   pairs.forEach(function (p, i) {
@@ -7764,14 +7764,14 @@ function qmFlowSVG(model, mini) {
         var lx = n.x + barW + 9;
         var val = esc(fmtMoneyShort(n.v));
         if (n.h >= 34) {
-          out += '<text x="' + lx + '" y="' + f(n.y + 15) + '" font-size="14.5" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + '</text>';
+          out += '<text x="' + lx + '" y="' + f(n.y + 15) + '" font-size="15" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + '</text>';
           out += '<text x="' + lx + '" y="' + f(n.y + 33) + '" font-size="15" font-weight="800" style="fill:var(--chart-val);' + halo + '">' + val + '</text>';
           if (isNum(n.yoy)) out += '<text x="' + lx + '" y="' + f(n.y + 49) + '" font-size="12" font-weight="700" style="fill:' + (n.yoy >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') + ';' + halo + '">' + (n.yoy >= 0 ? '+' : '\u2212') + fmtNum(Math.abs(n.yoy), 1) + '%</text>';
         } else if (n.h >= 15) {
-          out += '<text x="' + lx + '" y="' + f(n.y + 13) + '" font-size="13.5" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + '</text>';
-          out += '<text x="' + lx + '" y="' + f(n.y + 29) + '" font-size="14" font-weight="800" style="fill:var(--chart-val);' + halo + '">' + val + '</text>';
+          out += '<text x="' + lx + '" y="' + f(n.y + 13) + '" font-size="15" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + '</text>';
+          out += '<text x="' + lx + '" y="' + f(n.y + 29) + '" font-size="15" font-weight="800" style="fill:var(--chart-val);' + halo + '">' + val + '</text>';
         } else {
-          out += '<text x="' + lx + '" y="' + f(n.y + 12) + '" font-size="13" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + ' \u00b7 ' + val + '</text>';
+          out += '<text x="' + lx + '" y="' + f(n.y + 12) + '" font-size="15" font-weight="700" style="fill:var(--ink);' + halo + '">' + esc(n.name) + ' \u00b7 ' + val + '</text>';
         }
       });
     });
@@ -8395,8 +8395,8 @@ function runCompound() {
   var area = '6,' + (h - 26) + ' ' + pts + ' ' + X(series.length - 1).toFixed(1) + ',' + (h - 26);
   var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '"><polygon points="' + area + '" fill="rgba(248,199,61,.35)"/>' +
     '<polyline points="' + pts + '" fill="none" stroke="#B46A11" stroke-width="2.4"/>' +
-    '<text x="6" y="' + (h - 6) + '" font-size="11" font-weight="700" fill="#77705f">today</text>' +
-    '<text x="' + (w - 6) + '" y="' + (h - 6) + '" text-anchor="end" font-size="11" font-weight="700" fill="#77705f">year ' + years + '</text></svg>';
+    '<text x="6" y="' + (h - 6) + '" font-size="12" font-weight="700" fill="#77705f">today</text>' +
+    '<text x="' + (w - 6) + '" y="' + (h - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="#77705f">year ' + years + '</text></svg>';
   out.innerHTML = '<div class="tool-big">Worth ' + fmtMoney(bal, 0) + ' in ' + years + ' years</div>' +
     '<p class="fineprint" style="margin:6px 0 10px">You put in ' + fmtMoney(contributed, 0) + ' · growth adds ' + fmtMoney(gains, 0) +
     ' at ' + fmtNum(rate, 1) + '%/yr with monthly compounding.</p><div class="chart-wrap">' + svg + '</div>';
@@ -12345,7 +12345,7 @@ function paintBench(box, hist, positions) {
     else { lab = MONS[mo - 1] + (prevYr === null || yr !== prevYr ? " '" + String(yr).slice(2) : ''); prevYr = yr; }
     var anchor = ord === 0 ? 'start' : ord === tickIdx.length - 1 ? 'end' : 'middle';
     var tx = ord === 0 ? 6 : ord === tickIdx.length - 1 ? 334 : X(ti - k0);
-    return '<text x="' + tx + '" y="179" font-size="8.5" style="fill:var(--muted)" text-anchor="' + anchor + '">' + lab + '</text>';
+    return '<text x="' + tx + '" y="179" font-size="12" style="fill:var(--muted)" text-anchor="' + anchor + '">' + lab + '</text>';
   }).join('');
   var chips = ['1M', '3M', '6M', '1Y', '5Y', '10Y', '15Y'].map(function (p) {
     return '<button type="button" data-bench="' + p + '"' + (p === period ? ' class="active"' : '') + '>' + p + '</button>';
@@ -12563,8 +12563,8 @@ var GLOSSARY = [
 /* Tiny line diagrams for the glossary (Justin's ask, 2026-10-29):
  * one simple visual per term, drawn in the app's two tones. */
 var GLOSS_ART = {
-'P/E ratio': '<rect x="14" y="8" width="118" height="27" class="ga"/><text x="73" y="26" class="gt" text-anchor="middle">PRICE $150</text><path d="M14 42h118"/><rect x="14" y="49" width="118" height="27"/><text x="73" y="67" class="gt" text-anchor="middle">EPS $5</text><text x="146" y="50" class="gt" font-size="15">=</text><text x="168" y="47" class="gtf" font-size="23">30\u00d7</text><text x="168" y="67" class="gt">PER $1 OF PROFIT</text>',
-'Forward P/E': '<rect x="14" y="8" width="118" height="27" class="ga"/><text x="73" y="26" class="gt" text-anchor="middle">PRICE $150</text><path d="M14 42h118"/><rect x="14" y="49" width="118" height="27"/><text x="73" y="67" class="gt" text-anchor="middle">EPS $5</text><text x="146" y="50" class="gt" font-size="15">=</text><text x="168" y="47" class="gtf" font-size="23">30\u00d7</text><text x="168" y="67" class="gt">PER $1 OF PROFIT</text>',
+'P/E ratio': '<rect x="14" y="8" width="118" height="27" class="ga"/><text x="73" y="26" class="gt" text-anchor="middle">PRICE $150</text><path d="M14 42h118"/><rect x="14" y="49" width="118" height="27"/><text x="73" y="67" class="gt" text-anchor="middle">EPS $5</text><text x="146" y="50" class="gt" font-size="15">=</text><text x="168" y="47" class="gtf" font-size="28">30\u00d7</text><text x="168" y="67" class="gt">PER $1 OF PROFIT</text>',
+'Forward P/E': '<rect x="14" y="8" width="118" height="27" class="ga"/><text x="73" y="26" class="gt" text-anchor="middle">PRICE $150</text><path d="M14 42h118"/><rect x="14" y="49" width="118" height="27"/><text x="73" y="67" class="gt" text-anchor="middle">EPS $5</text><text x="146" y="50" class="gt" font-size="15">=</text><text x="168" y="47" class="gtf" font-size="28">30\u00d7</text><text x="168" y="67" class="gt">PER $1 OF PROFIT</text>',
 'PEG ratio': '<path d="M150 14v42"/><path d="M98 56h104"/><path d="M150 14 106 28M150 14l44 14"/><path d="M90 28h32l-6 13H96Z"/><path d="M178 28h32l-6 13h-20Z"/><text x="94" y="20" class="gt">P/E</text><text x="172" y="20" class="gt">GROWTH</text><path d="M128 72h44"/>',
 'Market cap': '<rect x="38" y="48" width="34" height="26"/><rect x="94" y="34" width="40" height="40" class="ga"/><rect x="156" y="16" width="48" height="58"/><path d="M22 74h256"/><text x="172" y="52" class="gtf">$</text><text x="222" y="40" class="gt">WHOLE COMPANY</text><text x="222" y="56" class="gt">VALUE</text>',
 '52-week high': '<path d="M18 58h264"/><circle cx="52" cy="58" r="4" class="gaf"/><text x="32" y="76" class="gt">LOW</text><path d="M262 58V24"/><path d="M262 24l17 5-17 5" class="ga"/><text x="240" y="76" class="gt">HIGH</text><circle cx="166" cy="58" r="5" class="ga"/><text x="140" y="42" class="gt">PRICE NOW</text>',
