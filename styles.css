@@ -211,6 +211,24 @@ label input, label textarea { margin-top: 5px; font-weight: 500; }
   transition: transform .15s ease-out;
 }
 .btn-ghost:active { transform: scale(.97); }
+/* Social sign-in (Google / Apple): the block and each button stay
+ * hidden until app.js feature-detects the provider as enabled in
+ * the Supabase project's auth settings — until then the email form
+ * renders exactly as before. Brand-faithful surfaces: Google's
+ * white button in both themes; Apple's button inverts with the
+ * theme (black on light, white on dark) via --ink / --bg. */
+#sync-oauth { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+#sync-oauth[hidden] { display: none; }
+.btn-oauth { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 11px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .15s ease-out; }
+.btn-oauth:active { transform: scale(.98); }
+.btn-oauth[hidden] { display: none; }
+.btn-oauth svg { width: 20px; height: 20px; flex: none; }
+.btn-google { background: #ffffff; color: #1f1f1f; border: 1.5px solid #dadce0; }
+.btn-apple { background: var(--ink); color: var(--bg); border: 1.5px solid var(--ink); }
+.btn-apple svg { fill: currentColor; }
+.oauth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+.oauth-or::before, .oauth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.oauth-or span { flex: none; }
 .search-row { display: flex; gap: 10px; }
 .search-row input { flex: 1; font-size: 17px; font-weight: 700; text-transform: uppercase; }
 .compare-inputs, .wl-inputs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1475,6 +1493,7 @@ select { min-height: 48px; }
 #tab-settings [hidden] { display: none !important; }
 .set-list { display: flex; flex-direction: column; gap: 10px; }
 .set-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 12px 14px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+a.set-row { text-decoration: none; }
 .set-row:active { transform: scale(.99); }
 .set-row .set-val { margin-left: auto; color: var(--muted); font-size: 15px; font-weight: 500; }
 .set-row .set-chev { margin-left: auto; color: var(--muted); flex: none; }

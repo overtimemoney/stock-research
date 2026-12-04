@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Stock Research</title>
+<title>Mispriced — Stock Value & Safety Scores</title>
 <meta name="description" content="Personal stock research: scorecards, value screen, EPS cliff check, comparisons and projections — live data, math shown.">
 <meta name="theme-color" content="#0d0d0f">
 <link rel="manifest" href="manifest.json">
@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Stock Research">
+<meta name="apple-mobile-web-app-title" content="Mispriced">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
@@ -317,6 +317,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
       <button id="menu-trial" class="set-row" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg> Paid launch — preview the trial flow</button>
       <button type="button" class="set-row" data-setpanel="panel-alerts"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg> Alerts <span class="set-val" id="set-val-alerts"></span><svg class="ico set-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <button type="button" class="set-row" data-setpanel="panel-legal"><svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> Legal <svg class="ico set-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <a class="set-row" href="mailto:hello@mispricedstocks.app?subject=Mispriced%20feedback"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg> Send feedback</a>
       <button type="button" class="set-row" data-setpanel="panel-housekeeping"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg> Housekeeping <svg class="ico set-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <p class="fineprint" id="build-line" style="margin:12px 0 0"></p>
@@ -365,6 +366,16 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
       <div id="sync-section" hidden>
       <p class="fineprint" style="margin:0 0 8px">Sync backs up your lists, notes and projections to your account across devices. Your data lives on this device too.</p>
       <div id="sync-signed-out">
+        <!-- Social sign-in (Google / Apple): feature-detected in
+             app.js against the Supabase project's own auth settings.
+             The whole block — and each button inside it — stays
+             hidden until the project reports that provider enabled,
+             so until then this form renders exactly as it always has. -->
+        <div id="sync-oauth" hidden>
+          <button id="sync-oauth-google" class="btn-oauth btn-google" type="button" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg> Continue with Google</button>
+          <button id="sync-oauth-apple" class="btn-oauth btn-apple" type="button" hidden><svg viewBox="0 0 384 512" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg> Continue with Apple</button>
+          <div class="oauth-or" aria-hidden="true"><span>or</span></div>
+        </div>
         <label>Email<input id="sync-email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com"></label>
         <label>Password<input id="sync-password" type="password" autocomplete="current-password" placeholder="Password"></label>
         <div class="row-gap">

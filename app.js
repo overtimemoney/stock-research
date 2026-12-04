@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261203054001';
+var APP_BUILD = 'stock-research-20261204042136';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5697,16 +5697,29 @@ function pjExtrapFade(series) {
  * year does not repeat that pace at face value -- more than
  * doubled (ratio > 2) -> halved (x0.50); 50-100% more (ratio
  * >= 1.5) -> cut by a quarter (x0.75); anything less -> no cut.
- * Needs a positive previous pace to compare against: from a
- * negative or zero base "doubled" has no meaning, so no cut.
- * Applies ONLY to extrapolated years (this function and
+ * Needs a positive previous pace for the ratio: from a negative
+ * or zero base "doubled" has no meaning, so the leap is judged
+ * on its own size instead (amended 2026-12-03, Justin's call --
+ * the HMY case below). Applies ONLY to extrapolated years (this function and
  * wlProjectCagr/scanProjectCagr through it) -- the exit P/E's own
  * slowdown trim is a separate, locked spec and does not use this. */
 function pjJumpFade(series) {
   if (!series || series.length < 2) return 1;
   var gPrev = series[series.length - 2];
   var gLast = series[series.length - 1];
-  if (!isNum(gPrev) || !isNum(gLast) || gPrev <= 0) return 1;
+  if (!isNum(gPrev) || !isNum(gLast)) return 1;
+  if (gPrev <= 0) {
+    /* Dip-then-jump (Justin's call, 2026-12-03, the HMY case): the
+     * path dipped, then leapt +75.2% in its last analyst year, and
+     * every fade stood aside -- the deceleration fades need a
+     * slowdown, and the ratio below needs a positive base. A leap
+     * off a dip is still a leap: +50%/yr or more -> halved (x0.50);
+     * +30 to +50 -> cut by a quarter (x0.75); under +30 is an
+     * ordinary recovery bounce and passes at face value. */
+    if (gLast >= 50) return 0.5;
+    if (gLast >= 30) return 0.75;
+    return 1;
+  }
   var r = gLast / gPrev;
   if (r > 2) return 0.5;
   if (r >= 1.5) return 0.75;
@@ -14960,6 +14973,10 @@ if (typeof document !== 'undefined' && document.getElementById) {
         /* Signed-out view is where sign-up lives: refresh beta state
          * (throttled inside betaFetchStatus; fails silently). */
         try { betaFetchStatus(); } catch (e) {}
+        /* …and where social sign-in lives: feature-detect the
+         * project's enabled OAuth providers (cached per session;
+         * fails silently to no buttons). */
+        try { oauthFetchProviders(); } catch (e) {}
       }
       try { if (window.renderAccountPanel) window.renderAccountPanel(); } catch (e) {}
     } catch (e) {}
@@ -14980,6 +14997,78 @@ if (typeof document !== 'undefined' && document.getElementById) {
     try { refreshProStatus(); } catch (e) {}
     installWritePatch();
     await reconcile();
+  }
+
+  /* ---- Social sign-in (Google / Apple), feature-detected --------
+   * The buttons live in the sync panel markup (the one sign-in form
+   * every entry point routes to) but stay hidden until the Supabase
+   * project's OWN auth settings report the provider enabled. Until
+   * Justin turns a provider on in the dashboards, the email /
+   * password form renders exactly as it always has. The settings
+   * check runs at most once per session after a success; a failed
+   * check leaves the buttons hidden and may retry on the next
+   * signed-out view. The endpoint wants the publishable key as BOTH
+   * the apikey and the bearer header — the same pair supabase-js
+   * itself sends (verified live 2026-12-03: key-only is rejected,
+   * and the project currently reports google/apple both off). */
+  var oauthProviders = null; /* null = no successful check yet */
+  var oauthFetchBusy = false;
+
+  function oauthRender() {
+    try {
+      var wrap = document.getElementById('sync-oauth');
+      if (!wrap) return;
+      var g = document.getElementById('sync-oauth-google');
+      var a = document.getElementById('sync-oauth-apple');
+      var any = false;
+      if (g) { g.hidden = !(oauthProviders && oauthProviders.google); if (!g.hidden) any = true; }
+      if (a) { a.hidden = !(oauthProviders && oauthProviders.apple); if (!a.hidden) any = true; }
+      wrap.hidden = !any;
+    } catch (e) {}
+  }
+
+  function oauthFetchProviders() {
+    if (oauthProviders) { oauthRender(); return; }
+    if (oauthFetchBusy) return;
+    oauthFetchBusy = true;
+    try {
+      fetch(url + '/auth/v1/settings', {
+        headers: { 'apikey': anonKey, 'Authorization': 'Bearer ' + anonKey }
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (st) {
+          oauthFetchBusy = false;
+          if (!st || !st.external) return; /* failed check: no buttons */
+          oauthProviders = {
+            google: !!st.external.google,
+            apple: !!st.external.apple
+          };
+          oauthRender();
+        })
+        .catch(function () { oauthFetchBusy = false; });
+    } catch (e) { oauthFetchBusy = false; }
+  }
+
+  async function oauthSignIn(provider) {
+    if (!client) await ensureClient();
+    if (!client) { setSyncStatus('Sync is unavailable right now — the app still works offline.', true); return; }
+    setSyncStatus('Taking you to ' + (provider === 'google' ? 'Google' : 'Apple') + ' to sign in…');
+    try {
+      /* Return to THIS origin + path, read live — never hardcoded:
+       * the app is served from app.mispricedstocks.app and the old
+       * github.io address still routes here. On return, supabase-js
+       * restores the session from the URL and the boot path below
+       * runs afterSignIn (beta claim, Pro refresh, reconcile) —
+       * the exact funnel email sign-in uses; no parallel flow. */
+      var redirectTo = window.location.origin + window.location.pathname;
+      var r = await client.auth.signInWithOAuth({
+        provider: provider,
+        options: { redirectTo: redirectTo }
+      });
+      if (r && r.error) throw r.error;
+      /* Success: the browser is leaving for the provider. */
+    } catch (e) {
+      setSyncStatus('Sign-in failed: ' + (e && e.message ? e.message : 'unknown error'), true);
+    }
   }
 
   function wireSyncUi() {
@@ -15041,6 +15130,10 @@ if (typeof document !== 'undefined' && document.getElementById) {
         setSyncStatus('Sign-up failed: ' + (e && e.message ? e.message : 'unknown error'), true);
       }
     });
+    var oauthGBtn = document.getElementById('sync-oauth-google');
+    var oauthABtn = document.getElementById('sync-oauth-apple');
+    if (oauthGBtn) oauthGBtn.addEventListener('click', function () { oauthSignIn('google'); });
+    if (oauthABtn) oauthABtn.addEventListener('click', function () { oauthSignIn('apple'); });
     if (signOutBtn) signOutBtn.addEventListener('click', async function () {
       try { if (client) await client.auth.signOut(); } catch (e) {}
       currentUser = null;
@@ -15206,6 +15299,10 @@ if (typeof document !== 'undefined' && document.getElementById) {
     stopPoll();
     detour = false;
     completed = true;
+    /* The detour path already hid the overlay; the OAuth-return
+     * path (below) can complete with it still up — hide() is a
+     * no-op then, and the release matches. */
+    hide();
     if (backBtn) backBtn.hidden = true;
     try { localStorage.setItem(FLAG, '1'); } catch (e) {}
     try { if (localStorage.getItem('sr_entries_v1') === null) localStorage.setItem('sr_entries_v1', '2'); } catch (e) {}
@@ -15214,7 +15311,12 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function startPoll() {
     stopPoll();
     pollTimer = setInterval(function () {
-      if (!detour) { stopPoll(); return; }
+      /* Runs during the sign-in detour, and while the welcome page
+       * itself is up (see gate()): an OAuth sign-in round-trips
+       * through the provider and reloads the app, which kills the
+       * detour state — the restored session then completes
+       * onboarding here, through the same path as email sign-in. */
+      if (!detour && overlay.hidden) { stopPoll(); return; }
       if (signedIn()) completeFromSignIn();
     }, 700);
   }
@@ -15265,6 +15367,12 @@ if (typeof document !== 'undefined' && document.getElementById) {
     gate: function (proceed) {
       proceedFn = (typeof proceed === 'function') ? proceed : null;
       show();
+      /* If a session is (or becomes) established while this page is
+       * up — e.g. the user left for a Google/Apple OAuth round-trip
+       * from the detour and the app reloaded with the session
+       * restored — onboarding completes via completeFromSignIn
+       * instead of stranding a signed-in user on this page. */
+      startPoll();
     },
     /* The settings panels' back chevrons ask here first: during the
      * sign-in detour, back means back to the welcome page. Returns
