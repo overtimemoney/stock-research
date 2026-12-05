@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205145913';
+var APP_BUILD = 'stock-research-20261205150349';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12210,6 +12210,151 @@ async function renderPortfolio(doFetch) {
       renderPortfolio(false);
     });
   });
+  pfRenderOutlook();
+  pfOutlookKick();
+}
+
+/* ============================== portfolio outlook ============================== */
+/* Animated summary card (Justin's ask, 2026-12-05): every open
+ * holding's Overall score and projected CAGR, averaged with weights
+ * = each holding's share of the portfolio's value, so a big position
+ * moves the numbers more than a small one. Scores come from the
+ * best record available (a full scorecard fetch wins; the light
+ * watchlist valuation composes the same Overall from its stored
+ * value + risk). CAGRs come from overallCachedCagr (a saved
+ * projection wins, then the watchlist projection cache). A holding
+ * with no score or no projection is left out of that average and
+ * the coverage is stated on the card -- a partial average is never
+ * dressed up as a complete one. A background pass fills whatever is
+ * missing and the card re-renders (and re-animates) when it lands. */
+var pfOutlookShown = { score: null, cagr: null };
+var pfOutlookRunning = false;
+function pfOutlookScore(T, cagr) {
+  var cache = lsGet(CACHE_KEY, {});
+  var hit = cache[T];
+  if (hit && hit.data) {
+    var v = overallScore(hit.data, cagr);
+    if (isNum(v)) return v;
+  }
+  var e = (lsGet(WLVAL_KEY, {}) || {})[T];
+  if (e && isNum(e.score) && isNum(e.risk)) {
+    var combined = Math.round(0.6 * e.score + 0.4 * (100 - e.risk));
+    if (isNum(cagr)) {
+      var cpts = Math.max(0, Math.min(100, (cagr + 20) / 60 * 100));
+      return Math.round(0.70 * combined + 0.30 * cpts);
+    }
+    return combined;
+  }
+  return null;
+}
+function pfOutlookCompute() {
+  var q = pfQuotes();
+  var totW = 0, totN = 0, sNum = 0, sW = 0, sN = 0, cNum = 0, cW = 0, cN = 0;
+  getPortfolio().forEach(function (p) {
+    if (pfIsClosed(p) || !(p.shares > 0)) return;
+    var qt = q[p.ticker] || {};
+    if (!isNum(qt.price)) return;
+    var val = qt.price * p.shares;
+    if (!(val > 0)) return;
+    totN++; totW += val;
+    var cg = overallCachedCagr(p.ticker, qt.price);
+    var sc = pfOutlookScore(p.ticker, cg.cagr);
+    if (isNum(sc)) { sNum += sc * val; sW += val; sN++; }
+    if (isNum(cg.cagr)) { cNum += cg.cagr * val; cW += val; cN++; }
+  });
+  return {
+    score: sW > 0 ? Math.round(sNum / sW) : null,
+    cagr: cW > 0 ? cNum / cW : null,
+    sN: sN, cN: cN, totN: totN,
+    cCov: totW > 0 ? cW / totW * 100 : 0
+  };
+}
+function pfFmtCagr(v) { return (v >= 0 ? '+' : '\u2212') + fmtNum(Math.abs(v), 1) + '%'; }
+function pfCountUp(el, from, to, fmt) {
+  if (!el) return;
+  var t0 = null;
+  function step(ts) {
+    if (!t0) t0 = ts;
+    var k = Math.min(1, (ts - t0) / 900);
+    var e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function pfRenderOutlook() {
+  var sumBox = $('pf-summary');
+  if (!sumBox) return;
+  var box = $('pf-outlook');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'pf-outlook';
+    sumBox.appendChild(box);
+  }
+  var o = pfOutlookCompute();
+  if (!o.totN) { box.innerHTML = ''; pfOutlookShown = { score: null, cagr: null }; return; }
+  if (!isNum(o.score) && !isNum(o.cagr)) {
+    box.innerHTML = '<div class="card pf-outlook"><div class="pf-outlook-t">Portfolio outlook</div>' +
+      '<div class="wl-meta" style="margin-top:6px">Scoring your holdings\u2026</div></div>';
+    return;
+  }
+  var C = 2 * Math.PI * 30;
+  var sCol = isNum(o.score) ? scoreRgb(o.score) : null;
+  var sCss = sCol ? 'rgb(' + sCol.join(',') + ')' : 'var(--muted)';
+  var fromScore = isNum(pfOutlookShown.score) ? pfOutlookShown.score : 0;
+  var fromCagr = isNum(pfOutlookShown.cagr) ? pfOutlookShown.cagr : 0;
+  var fromFrac = isNum(pfOutlookShown.score) ? Math.max(0, Math.min(100, pfOutlookShown.score)) / 100 : 0;
+  var toFrac = isNum(o.score) ? Math.max(0, Math.min(100, o.score)) / 100 : 0;
+  var note = 'Weighted by holding size';
+  if (o.sN < o.totN || o.cN < o.totN) {
+    var bits = [];
+    if (o.sN < o.totN) bits.push('score covers ' + o.sN + ' of ' + o.totN + ' holdings');
+    if (o.cN < o.totN) bits.push('return covers ' + o.cN + ' of ' + o.totN + ' (' + fmtNum(o.cCov, 0) + '% of value)');
+    if (bits.length) note += ' \u00b7 ' + bits.join(' \u00b7 ');
+  }
+  box.innerHTML = '<div class="card pf-outlook"><div class="pf-outlook-t">Portfolio outlook</div>' +
+    '<div class="pf-outlook-main">' +
+    '<div class="pf-ring-col"><div class="pf-ring"><svg viewBox="0 0 76 76">' +
+    '<circle class="pf-ring-bg" cx="38" cy="38" r="30"/>' +
+    '<circle class="pf-ring-fg" id="pf-ring-fg" cx="38" cy="38" r="30" stroke="' + sCss + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - fromFrac)).toFixed(1) + '"/>' +
+    '</svg><div class="pf-ring-v" id="pf-outlook-score" style="color:' + sCss + '">' + (isNum(o.score) ? String(Math.round(fromScore)) : '\u2014') + '</div></div>' +
+    '<div class="pf-outlook-lab">Score</div></div>' +
+    '<div class="pf-outlook-side"><div class="pf-outlook-lab">Expected return</div>' +
+    '<div class="pf-outlook-cagr" id="pf-outlook-cagr" style="color:' + (isNum(o.cagr) ? (o.cagr >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') : 'var(--muted)') + '">' + (isNum(o.cagr) ? pfFmtCagr(fromCagr) : '\u2014') + '</div>' +
+    '<div class="pf-outlook-lab">per year</div></div>' +
+    '</div><div class="wl-meta pf-outlook-note">' + esc(note) + '</div></div>';
+  var ring = $('pf-ring-fg');
+  if (ring && isNum(o.score)) {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { ring.style.strokeDashoffset = (C * (1 - toFrac)).toFixed(1); });
+    });
+  }
+  if (isNum(o.score)) pfCountUp($('pf-outlook-score'), fromScore, o.score, function (v) { return String(Math.round(v)); });
+  if (isNum(o.cagr)) pfCountUp($('pf-outlook-cagr'), fromCagr, o.cagr, pfFmtCagr);
+  pfOutlookShown = { score: o.score, cagr: o.cagr };
+}
+async function pfOutlookKick() {
+  if (pfOutlookRunning) return;
+  var q = pfQuotes();
+  var need = [];
+  getPortfolio().forEach(function (p) {
+    if (pfIsClosed(p) || !(p.shares > 0)) return;
+    var cg = overallCachedCagr(p.ticker, (q[p.ticker] || {}).price);
+    if (!isNum(pfOutlookScore(p.ticker, cg.cagr)) || wlProjNeedsCompute(p.ticker)) need.push(p.ticker);
+  });
+  if (!need.length) return;
+  pfOutlookRunning = true;
+  var queue = need.slice();
+  async function worker() {
+    while (queue.length) {
+      var T = queue.shift();
+      try { await fetchWlValuation(T); } catch (e) {}
+      try { await fetchWlProjCagr(T); } catch (e) {}
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  pfOutlookRunning = false;
+  if ($('pf-outlook')) pfRenderOutlook();
 }
 
 /* ============================== portfolio vs S&P 500 ============================== */
