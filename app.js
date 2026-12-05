@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261204042136';
+var APP_BUILD = 'stock-research-20261205145913';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5760,7 +5760,7 @@ function pjCaseEps(base, path, factor) {
     if (path[i].ttm) { if (isNum(path[i].eps)) { eps = path[i].eps; pPrev = path[i].eps; } continue; }
     var g = growths[i];
     if (!isNum(g) || !isNum(eps) || !isNum(path[i].eps)) { eps = path[i].eps; }
-    else if (pPrev <= 0) {
+    else if (pPrev <= 0 || eps <= 0 || Math.abs(g) > 200) {
       /* While EPS is at or below zero a % cannot compound (and scaling
        * a negative growth rate inverts Bear/Bull -- Bull came out below
        * Base on CoreWeave). Scale the year's DOLLAR step instead: the
@@ -5768,7 +5768,16 @@ function pjCaseEps(base, path, factor) {
        * cases stay ordered. Once EPS is positive, growth scaling (the
        * documented rule) takes over. A DOWNWARD step flips the factor
        * (2 - factor): shrinking a slide would make Bear the optimistic
-       * case, the same inversion in the other branch. */
+       * case, the same inversion in the other branch. Amended
+       * 2026-12-05 (Justin's call, the ANT case): this branch also
+       * takes over when the CASE's own EPS has crossed zero -- the
+       * % branch keys its condition off the path's pPrev but
+       * multiplies the case's eps, so once their signs diverge the
+       * % invents money -- and when the year's growth % is a
+       * tiny-base artifact (|g| > 200: ANT's $0.11 -> $1.00 read as
+       * +809%, and Bear compounded it off a negative base to a
+       * $21.35 EPS against a $2.72 Base). At factor 1 both branches
+       * reproduce the path exactly, so base-case CAGRs never move. */
       var step = path[i].eps - pPrev;
       eps = eps + step * (step < 0 ? (2 - factor) : factor);
     } else {
