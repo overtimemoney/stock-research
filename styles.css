@@ -959,6 +959,9 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .pf-sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
 .pf-sheet-bg[hidden] { display: none; }
 .pf-sheet { background: var(--elev); border: 1.5px solid var(--line); border-bottom: none; border-radius: 18px 18px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); width: 100%; max-width: 480px; animation: sheet-in .28s var(--ease-drawer); }
+/* Grab handle (2026-12-05, the iOS bottom-sheet pattern): every
+ * pf-sheet carries it automatically, del-sheet included. */
+.pf-sheet::before { content: ''; display: block; width: 38px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .5; margin: -6px auto 14px; }
 .pf-sheet h4 { margin: 0 0 12px; font-size: 15px; font-weight: 800; }
 .pf-sheet-row { display: flex; gap: 8px; align-items: stretch; }
 .pf-sheet input { flex: 1; min-width: 0; background: var(--field); border: 1.5px solid var(--line); border-radius: 12px; color: var(--ink); font-size: 17px; font-weight: 700; padding: 11px 12px; }
@@ -1533,16 +1536,20 @@ a.set-row { text-decoration: none; }
 .eps-bar.on { stroke: var(--gold); stroke-width: 2.5; }
 .eps-read { font-size: 15px; padding: 8px 2px 0; }
 
-/* Delete-account confirmation popup: a centered dialog over a
- * dimmed backdrop, in the app's sheet language. */
-#del-overlay { position: fixed; inset: 0; z-index: 160; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 20px; overscroll-behavior: contain; }
-#del-overlay[hidden] { display: none; }
-#del-sheet { background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; padding: 20px; width: 100%; max-width: 340px; animation: dlg-in .25s var(--ease-drawer); }
+/* Delete-account confirmation (converted 2026-12-05, Justin's
+ * call): a TRUE bottom sheet on the shared pf-sheet system --
+ * flush to the bottom edge, rounded top corners, grab handle,
+ * dimmed backdrop, swipe-down/backdrop dismiss through the shared
+ * sheet binding -- replacing the old centered card. The overlay
+ * keeps its higher z-index and deeper dim over the pf-sheet-bg
+ * defaults. One primary action; Cancel is a quiet text button
+ * beneath it (iOS action-sheet convention). */
+#del-overlay { z-index: 160; background: rgba(0,0,0,.62); }
 .del-title { font-size: 15px; font-weight: 800; margin: 0 0 10px; }
 .del-error { color: var(--bad); font-size: 15px; margin: 0 0 12px; }
-#del-sheet .sheet-btns .btn-ghost { flex: 1; }
-.btn-danger-fill { flex: 1; background: var(--bad); border: 1px solid var(--bad); color: #fff; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.btn-danger-fill { display: block; width: 100%; background: #B42318; border: 1px solid #B42318; color: #fff; border-radius: 12px; min-height: 50px; padding: 13px 16px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; margin-top: 14px; }
 .btn-danger-fill:disabled { opacity: .5; cursor: default; }
+.del-cancel-quiet { display: block; width: 100%; background: none; border: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; min-height: 50px; padding: 13px 16px; cursor: pointer; margin-top: 4px; }
 
 /* ==== First-run picks + building moment, trial gate (2026-11-28) ==== */
 /* max-height: 100dvh is the same clamp that fixed .gs-overlay

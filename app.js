@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205180716';
+var APP_BUILD = 'stock-research-20261205182039';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -10852,6 +10852,66 @@ function bindSheetSwipe() {
     }
   });
 }
+/* iOS-tips add-ons (Justin's call, 2026-12-05): two gestures a PWA
+ * CAN have, standing in for the native ones it cannot.
+ * (1) Header tap = scroll to top: the fixed .topbar strip is the
+ * app's status-bar zone (it carries no controls), so a tap on its
+ * dead space smooth-scrolls the active tab to the top -- the web
+ * substitute for the iOS status-bar tap, which PWAs never receive.
+ * A tap landing on anything interactive is left alone.
+ * (2) Swipe-right-to-go-back on the full-screen detail overlays
+ * that have a Back button (transcript, holders, statements): the
+ * gesture fires the overlay's own Back button, so the close path
+ * is identical to tapping it. Hard exclusions: #qm-detail is NOT
+ * bound -- the price chart lives there and its scrub owns the
+ * horizontal axis -- and a drag that starts inside a horizontally
+ * scrollable region (the statement tables scroll sideways) belongs
+ * to that region, never to the gesture. Vertical-dominant drags
+ * cancel out, so normal scrolling never triggers it. */
+function bindTopbarTap() {
+  var tb = document.querySelector('.topbar');
+  if (!tb) return;
+  tb.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+    var main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+function bindOverlaySwipeBack() {
+  var BACK = { 'tx-sheet': 'tx-back', 'holders-sheet': 'holders-back', 'stmt-sheet': 'stmt-back' };
+  var drag = null;
+  document.addEventListener('touchstart', function (e) {
+    drag = null;
+    if (!e.target || !e.target.closest || !e.touches || !e.touches.length) return;
+    if (e.target.closest('button, a, input, textarea, select')) return;
+    var sheet = e.target.closest('#tx-sheet, #holders-sheet, #stmt-sheet');
+    if (!sheet || sheet.closest('[hidden]')) return;
+    var el = e.target;
+    while (el && el !== sheet) {
+      if (el.scrollWidth > el.clientWidth + 4) {
+        var ox = window.getComputedStyle(el).overflowX;
+        if (ox === 'auto' || ox === 'scroll') return;
+      }
+      el = el.parentElement;
+    }
+    drag = { id: sheet.id, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, dy: 0, dead: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!drag || drag.dead || !e.touches || !e.touches.length) return;
+    drag.dx = e.touches[0].clientX - drag.x;
+    drag.dy = e.touches[0].clientY - drag.y;
+    if (Math.abs(drag.dy) > 24 && Math.abs(drag.dy) > Math.abs(drag.dx)) drag.dead = true;
+  }, { passive: true });
+  document.addEventListener('touchend', function () {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.dead) return;
+    if (d.dx > 80 && Math.abs(d.dx) > 1.8 * Math.abs(d.dy)) {
+      var btn = document.getElementById(BACK[d.id]);
+      if (btn) btn.click();
+    }
+  });
+}
 function renderOverview(d, item) {
   var sc = scoreStock(d);
   var rk = riskScore(d);
@@ -14247,6 +14307,8 @@ function initApp() {
    * cache-first paint makes the first real open instant), and arm
    * swipe-to-dismiss on every bottom sheet. */
   try { bindSheetSwipe(); } catch (e) {}
+  try { bindTopbarTap(); } catch (e) {}
+  try { bindOverlaySwipeBack(); } catch (e) {}
   try { loadMarket(); } catch (e) {}
   var wlSortSel = $('wl-sort');
   if (wlSortSel) {

@@ -663,15 +663,13 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
     <div id="holders-body"></div>
   </div>
 </div>
-<div id="del-overlay" hidden>
-  <div id="del-sheet" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
+<div class="pf-sheet-bg" id="del-overlay" hidden>
+  <div class="pf-sheet" id="del-sheet" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
     <div class="del-title" id="del-title">Are you sure you would like to delete your account permanently?</div>
     <p class="sheet-note">This cannot be undone.</p>
     <p id="del-error" class="del-error" hidden>Couldn’t delete your account. Please try again later.</p>
-    <div class="sheet-btns">
-      <button type="button" id="del-cancel" class="btn-ghost">Cancel</button>
-      <button type="button" id="del-yes" class="btn-danger-fill">Delete permanently</button>
-    </div>
+    <button type="button" id="del-yes" class="btn-danger-fill">Delete permanently</button>
+    <button type="button" id="del-cancel" class="del-cancel-quiet">Cancel</button>
   </div>
 </div>
 <div id="tx-overlay" hidden>
