@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205151017';
+var APP_BUILD = 'stock-research-20261205160820';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
