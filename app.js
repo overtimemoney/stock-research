@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205160820';
+var APP_BUILD = 'stock-research-20261205161539';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -8644,6 +8644,15 @@ function wlProjInner(cagr, val) {
  * Now: rows paint immediately with whatever is cached, then a pool
  * of 2 workers with a short gap walks the stale list, updating each
  * row in place as its score lands. */
+/* fetchWlValuation only RETURNS a score -- whoever asked for it
+ * owns saving it (the watchlist pass does; the portfolio passes
+ * below must too, or the score evaporates). */
+function wlStoreValuation(T, v) {
+  if (!v) return;
+  var vmap = lsGet(WLVAL_KEY, {});
+  vmap[T] = { score: v.score, verdict: v.verdict, risk: v.risk, riskOverlay: v.riskOverlay, at: Date.now() };
+  lsSet(WLVAL_KEY, vmap);
+}
 var wlFillRunning = false;
 async function wlFillPass(tickers) {
   if (wlFillRunning || !tickers.length) return;
@@ -12348,7 +12357,7 @@ async function pfOutlookKick() {
   async function worker() {
     while (queue.length) {
       var T = queue.shift();
-      try { await fetchWlValuation(T); } catch (e) {}
+      try { wlStoreValuation(T, await fetchWlValuation(T)); } catch (e) {}
       try { await fetchWlProjCagr(T); } catch (e) {}
     }
   }
@@ -12364,7 +12373,7 @@ async function pfOutlookKick() {
  * instead of waiting for a later pass to notice it. */
 async function pfScoreNewPosition(T) {
   try { wlCagrSync(); } catch (e) {}
-  try { await fetchWlValuation(T); } catch (e) {}
+  try { wlStoreValuation(T, await fetchWlValuation(T)); } catch (e) {}
   try { await fetchWlProjCagr(T); } catch (e) {}
   if ($('pf-outlook')) pfRenderOutlook();
 }
