@@ -1634,6 +1634,8 @@ a.set-row { text-decoration: none; }
 .fr-proof-reason { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink2); text-align: center; margin: 0 0 6px; }
 .fr-proof-count { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; margin: 0; }
 .fr-pledge { font-size: 28px; font-weight: 800; line-height: 1.28; text-align: center; margin: 12px 0 6px; }
+.fr-said { font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--ink2); text-align: center; margin: 10px 0 0; }
+.fr-proof-frame { font-size: 15px; line-height: 1.45; color: var(--ink2); text-align: center; margin: 0 auto 12px; max-width: 340px; }
 .fr-testimonial { margin-top: 18px; text-align: center; }
 .fr-testimonial blockquote { font-size: 15px; line-height: 1.45; color: var(--ink2); margin: 0 0 6px; }
 .fr-testimonial figcaption { font-size: 12px; font-weight: 700; color: var(--muted); }

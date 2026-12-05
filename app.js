@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205182039';
+var APP_BUILD = 'stock-research-20261205183531';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -17237,6 +17237,23 @@ if (typeof document !== 'undefined' && document.getElementById) {
     return r;
   }
 
+  /* Adi tip 3 (2026-12-05): a question that changes nothing is
+   * decoration — so the proof screen's framing line keys off the
+   * Cal 1 goal: the SAME real pick, its score and its reason
+   * untouched, framed for why this user came. No goal on file ->
+   * no line, and the screen keeps its generic headline framing. */
+  function proofFrame() {
+    var g = readGoal();
+    if (!g || !g.goal) return '';
+    var F = {
+      'grow': 'You came to grow your savings \u2014 so start with the strongest scores: this is the highest-scored stock in today\u2019s scan.',
+      'stop-guessing': 'No tips, no guessing \u2014 this is the stock today\u2019s scan scored highest on the numbers alone.',
+      'check-own': 'This is the check you\u2019ll run on your own stocks \u2014 today\u2019s scan put this one on top.',
+      'learn': 'Watch a score happen for real \u2014 this is the highest-scored stock from today\u2019s scan, with the math shown.'
+    };
+    return F[g.goal] || '';
+  }
+
   function showProof() {
     writeState({ stage: 'proof', ts: Date.now() });
     var d = proofData();
@@ -17244,6 +17261,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
       '<h2 class="fr-h">Scored from today\u2019s real scan</h2>';
     if (d.pick) {
       var p = d.pick;
+      var frame = proofFrame();
+      if (frame) h += '<p class="fr-proof-frame">' + esc(frame) + '</p>';
       h += '<div class="fr-proof-pick"><div class="fr-proof-t">' + esc(p.t) + '</div>' +
         (p.name ? '<div class="fr-proof-n">' + esc(p.name) + '</div>' : '') +
         '<div class="fr-proof-score"' + (isNum(p.score) ? scanScoreStyle(p.score) : '') + '>' +
@@ -17277,7 +17296,16 @@ if (typeof document !== 'undefined' && document.getElementById) {
    * opt-in still lives in Settings -> Alerts. */
   function showCommitment() {
     writeState({ stage: 'commit', ts: Date.now() });
-    var h = '<div class="fr-kicker">Your rule</div>' +
+    /* Adi tip 3 (2026-12-05): the Cal 2 answer stops being
+     * decorative here — the user's own words are shown back as
+     * the problem the pledge answers, directly above it. Their
+     * exact selected option text, quoted; no answer on file
+     * (edge paths) -> the line is omitted, silently. */
+    var g0 = readGoal();
+    var said = (g0 && g0.whyText)
+      ? '<p class="fr-said">You said: \u201C' + esc(String(g0.whyText)) + '\u201D</p>'
+      : '';
+    var h = '<div class="fr-kicker">Your rule</div>' + said +
       '<p class="fr-pledge">Before I buy a stock, I\u2019ll check its score first.</p>' +
       '<p class="fr-sub" style="text-align:center">One check, every time \u2014 that\u2019s the whole habit Mispriced is built around.</p>';
     var canAlerts = false;
