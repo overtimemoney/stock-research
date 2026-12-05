@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205161539';
+var APP_BUILD = 'stock-research-20261205180716';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15069,6 +15069,76 @@ if (typeof document !== 'undefined' && document.getElementById) {
     pushKey(key);
   };
 
+  /* ---- Programmatic auth API (2026-12-05) ------------------------
+   * The Settings form above is wired to its own buttons; the
+   * first-run account step (srFirstRun) needs the SAME calls driven
+   * from its own screen. window.srAuth is that surface — same
+   * client, same afterSignIn funnel (beta claim, Pro refresh,
+   * reconcile), same error objects. Nothing here is a parallel
+   * auth flow: signUp mirrors the sign-up button exactly (no claim
+   * until a session exists), and session() adopts a session that
+   * appeared outside this tab's own actions (an email confirmation
+   * landing, an OAuth return) into afterSignIn the first time it
+   * is seen. */
+  async function authSignIn(email, password) {
+    if (!client) await ensureClient();
+    if (!client) throw new Error('Sync is unavailable right now — the app still works offline.');
+    var r = await client.auth.signInWithPassword({ email: email, password: password });
+    if (r.error) throw r.error;
+    await afterSignIn(r.data && r.data.user);
+    return r.data;
+  }
+  async function authSignUp(email, password) {
+    if (!client) await ensureClient();
+    if (!client) throw new Error('Sync is unavailable right now — the app still works offline.');
+    var r = await client.auth.signUp({ email: email, password: password });
+    if (r.error) throw r.error;
+    /* Autoconfirm projects return a session here; with Confirm
+     * email ON (production) data.session is null and the caller
+     * shows its check-your-email state — no claim either way until
+     * afterSignIn runs on a real session. */
+    if (r.data && r.data.session && r.data.user) await afterSignIn(r.data.user);
+    return r.data;
+  }
+  async function authResend(email) {
+    if (!client) await ensureClient();
+    if (!client) throw new Error('Sync is unavailable right now — the app still works offline.');
+    var r = await client.auth.resend({ type: 'signup', email: email });
+    if (r && r.error) throw r.error;
+    return true;
+  }
+  async function authSession() {
+    if (!client) await ensureClient();
+    if (!client) return null;
+    try {
+      var r = await client.auth.getSession();
+      var s = (r && r.data && r.data.session) || null;
+      if (s && s.user && !currentUser) await afterSignIn(s.user);
+      return s;
+    } catch (e) { return null; }
+  }
+  window.srAuth = {
+    userId: function () { return currentUser ? currentUser.id : null; },
+    /* The feature-detected OAuth providers ({google, apple}) or
+     * null until the project's settings check lands; asking kicks
+     * the check off, and onProviders fires when it resolves (and
+     * immediately if it already has). */
+    providers: function () {
+      try { oauthFetchProviders(); } catch (e) {}
+      return oauthProviders;
+    },
+    onProviders: function (cb) {
+      if (typeof cb !== 'function') return;
+      oauthListeners.push(cb);
+      if (oauthProviders) { try { cb(oauthProviders); } catch (e) {} }
+    },
+    signIn: authSignIn,
+    signUp: authSignUp,
+    resend: authResend,
+    oauth: function (provider) { return oauthSignIn(provider); },
+    session: authSession
+  };
+
   function installWritePatch() {
     if (patchInstalled) return;
     patchInstalled = true;
@@ -15189,6 +15259,9 @@ if (typeof document !== 'undefined' && document.getElementById) {
    * and the project currently reports google/apple both off). */
   var oauthProviders = null; /* null = no successful check yet */
   var oauthFetchBusy = false;
+  /* Extra provider-state listeners (the first-run account step
+   * paints its own OAuth buttons from the same detection). */
+  var oauthListeners = [];
 
   function oauthRender() {
     try {
@@ -15219,6 +15292,9 @@ if (typeof document !== 'undefined' && document.getElementById) {
             apple: !!st.external.apple
           };
           oauthRender();
+          oauthListeners.slice().forEach(function (cb) {
+            try { cb(oauthProviders); } catch (e) {}
+          });
         })
         .catch(function () { oauthFetchBusy = false; });
     } catch (e) { oauthFetchBusy = false; }
@@ -15226,7 +15302,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
 
   async function oauthSignIn(provider) {
     if (!client) await ensureClient();
-    if (!client) { setSyncStatus('Sync is unavailable right now — the app still works offline.', true); return; }
+    if (!client) { setSyncStatus('Sync is unavailable right now — the app still works offline.', true); return { ok: false, error: new Error('Sync is unavailable right now — the app still works offline.') }; }
     setSyncStatus('Taking you to ' + (provider === 'google' ? 'Google' : 'Apple') + ' to sign in…');
     try {
       /* Return to THIS origin + path, read live — never hardcoded:
@@ -15241,9 +15317,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
         options: { redirectTo: redirectTo }
       });
       if (r && r.error) throw r.error;
-      /* Success: the browser is leaving for the provider. */
+      /* Success: the browser is leaving for the provider. The
+       * result lets other callers (the first-run account step)
+       * tell a redirect-in-flight from a failure; the Settings
+       * buttons ignore it, as before. */
+      return { ok: true };
     } catch (e) {
       setSyncStatus('Sign-in failed: ' + (e && e.message ? e.message : 'unknown error'), true);
+      return { ok: false, error: e };
     }
   }
 
@@ -16520,6 +16601,10 @@ if (typeof document !== 'undefined' && document.getElementById) {
  *   'commit' — the commitment screen's pledge tap, broadcast as
  *            'sr-commit' by the first-run module; once per
  *            session, same pattern.
+ *   'signup' — the mandatory account step COMPLETED on a first
+ *            run (a session established), broadcast as 'sr-signup'
+ *            by the first-run module (2026-12-05); once per
+ *            session, same pattern.
  * Every call is fire-and-forget and fails silently: counting must
  * never affect the app. */
 (function srUsageStats() {
@@ -16579,6 +16664,11 @@ if (typeof document !== 'undefined' && document.getElementById) {
       try { hitOnce('commit'); } catch (err) {}
     });
   } catch (e) {}
+  try {
+    window.addEventListener('sr-signup', function () {
+      try { hitOnce('signup'); } catch (err) {}
+    });
+  } catch (e) {}
   /* Boot case: on a first launch the quiz can open BEFORE this
    * module loads (the welcome module's fallback path), so the
    * 'sr-quiz-screen' broadcast for the page on screen was missed.
@@ -16622,7 +16712,11 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * (the pledge) — and only then lands on the seeded Watchlist
  * (entry 1 only — initApp's sr_entries_v1 / sr_start_v1 rules
  * govern later entries, untouched). Skippers walk proof +
- * commitment too, then their Top-10 landing. A 'market' start
+ * commitment too, then their Top-10 landing. Since 2026-12-05
+ * one more screen follows the commitment on both paths: the
+ * MANDATORY account step (Justin's call — sign-up is required to
+ * use the app), and the landings above happen only once a
+ * session exists. A 'market' start
  * choice is still honored: the grid runs first, then the user
  * lands on Market with the watchlist seeded. Settings quiz
  * replays (mode 'replay') never show the grid and never re-seed.
@@ -16730,6 +16824,14 @@ if (typeof document !== 'undefined' && document.getElementById) {
   var flowScored = {};     /* ticker -> overall score the building moment computed */
   var flowScoredCount = 0; /* picks the building moment really scored */
   var pendingSkip = false; /* the post-grid screens are serving a skipper */
+  /* Mandatory account step (2026-12-05, Justin's call: "You have
+   * to sign up to use the app now. No more soft push."): the
+   * commitment tap no longer completes the flow — it lands on the
+   * account screen, and only an established session completes it
+   * (finishAccount -> completeFlow / completeSkip, unchanged). */
+  var acctMode = 'signup'; /* 'signup' | 'signin' */
+  var acctPoll = null;
+  var acctDone = false;
 
   function readGoal() {
     try { var r = localStorage.getItem(GOAL_KEY); return r ? JSON.parse(r) : null; }
@@ -16819,7 +16921,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
   function skipGrid() {
     /* Skippers walk the proof + commitment screens too (2026-12-02)
      * — the overlay stays up and the landing below happens only
-     * when the commitment tap completes the flow. */
+     * when the flow completes (since 2026-12-05: after the
+     * mandatory account step that follows the commitment). */
     pendingSkip = true;
     flowPicks = [];
     showProof();
@@ -17148,8 +17251,235 @@ if (typeof document !== 'undefined' && document.getElementById) {
         catch (e2) { ev = document.createEvent('Event'); ev.initEvent('sr-commit', true, false); }
         window.dispatchEvent(ev);
       } catch (e) {}
-      if (pendingSkip) completeSkip(); else completeFlow();
+      /* The pledge used to complete the flow; since 2026-12-05 it
+       * hands off to the mandatory account step, and the flow
+       * completes only when a session exists (finishAccount). */
+      showAccount();
     });
+  }
+
+  /* ---- Mandatory account step (2026-12-05) ---------------------
+   * The final first-run screen, after the commitment, on BOTH
+   * paths (pickers and skippers). HARD GATE: there is no skip, no
+   * dismiss and no other exit — the overlay stays up until a
+   * session exists, and the flow's own completions
+   * (completeFlow / completeSkip) run only from finishAccount.
+   * The form is this module's own rendering, but every auth call
+   * goes through window.srAuth — the sync module's client, its
+   * afterSignIn funnel (beta claim, Pro refresh, reconcile) and
+   * its OAuth feature-detection (the project's own auth settings
+   * decide whether the Google / Apple buttons exist, exactly as
+   * in Settings). Email sign-up with Confirm email ON returns no
+   * session: the screen swaps to its check-your-email state and
+   * the session poll below finishes the flow the moment a session
+   * appears — the confirmation link landing back in the app, an
+   * OAuth return, or a sign-in in another tab all land in the
+   * same poll. The stage is persisted ('account', with the
+   * skipper flag) so closing the app mid-step re-presents this
+   * screen on the next open instead of waving the user through;
+   * devices whose first run already finished (stage 'done', or
+   * no account stage at all) never see it — see the resume check
+   * at the bottom of this module. */
+  var GOOGLE_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>';
+  var APPLE_SVG = '<svg viewBox="0 0 384 512" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>';
+
+  function acctStatus(msg, isErr) {
+    var el = document.getElementById('fr-acct-status');
+    if (!el) return;
+    el.className = 'status fr-acct-status' + (isErr ? ' err' : '');
+    el.textContent = msg || '';
+  }
+
+  function showAccount() {
+    writeState({ stage: 'account', skipped: pendingSkip ? 1 : 0, picks: flowPicks, ts: Date.now() });
+    renderAccountForm();
+    startAcctPoll();
+  }
+
+  function renderAccountForm() {
+    var signingIn = acctMode === 'signin';
+    var h = '<div class="fr-kicker">Last step</div>' +
+      '<h2 class="fr-h">Your plan is built. Your account keeps it.</h2>' +
+      '<p class="fr-sub">' + (signingIn
+        ? 'Sign in to pick up your plan and start using Mispriced.'
+        : 'Create your free account to keep your watchlist, scores and plan — and to start using Mispriced.') + '</p>' +
+      '<div id="fr-acct-oauth" hidden>' +
+      '<button type="button" class="btn-oauth btn-google" id="fr-acct-google" hidden>' + GOOGLE_SVG + ' Continue with Google</button>' +
+      '<button type="button" class="btn-oauth btn-apple" id="fr-acct-apple" hidden>' + APPLE_SVG + ' Continue with Apple</button>' +
+      '<div class="oauth-or" aria-hidden="true"><span>or</span></div></div>' +
+      '<label>Email<input id="fr-acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com"></label>' +
+      '<label>Password<input id="fr-acct-password" type="password" autocomplete="' + (signingIn ? 'current-password' : 'new-password') + '" autocapitalize="none" autocorrect="off" placeholder="Password"></label>' +
+      '<div class="status fr-acct-status" id="fr-acct-status" role="status"></div>' +
+      '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-acct-submit">' +
+      (signingIn ? 'Sign in' : 'Create account') + '</button>' +
+      '<button type="button" class="fr-acct-toggle" id="fr-acct-toggle">' +
+      (signingIn ? 'New to Mispriced? Create an account' : 'I already have an account') + '</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    holdScroll();
+    paintAcctOAuth();
+    try {
+      if (window.srAuth && typeof window.srAuth.onProviders === 'function') {
+        window.srAuth.onProviders(function () { paintAcctOAuth(); });
+      }
+    } catch (e) {}
+    var gb = document.getElementById('fr-acct-google');
+    if (gb) gb.addEventListener('click', function () { acctOAuth('google'); });
+    var ab = document.getElementById('fr-acct-apple');
+    if (ab) ab.addEventListener('click', function () { acctOAuth('apple'); });
+    var sb = document.getElementById('fr-acct-submit');
+    if (sb) sb.addEventListener('click', acctSubmit);
+    var tg = document.getElementById('fr-acct-toggle');
+    if (tg) tg.addEventListener('click', function () {
+      acctMode = (acctMode === 'signup') ? 'signin' : 'signup';
+      renderAccountForm();
+    });
+  }
+
+  function paintAcctOAuth() {
+    try {
+      if (!window.srAuth || typeof window.srAuth.providers !== 'function') return;
+      var p = window.srAuth.providers();
+      var wrap = document.getElementById('fr-acct-oauth');
+      if (!wrap) return;
+      var g = document.getElementById('fr-acct-google');
+      var a = document.getElementById('fr-acct-apple');
+      var any = false;
+      if (g) { g.hidden = !(p && p.google); if (!g.hidden) any = true; }
+      if (a) { a.hidden = !(p && p.apple); if (!a.hidden) any = true; }
+      wrap.hidden = !any;
+    } catch (e) {}
+  }
+
+  function acctOAuth(provider) {
+    if (!window.srAuth || typeof window.srAuth.oauth !== 'function') {
+      acctStatus('Sign-in is unavailable right now — check your connection and try again.', true);
+      return;
+    }
+    acctStatus('Taking you to ' + (provider === 'google' ? 'Google' : 'Apple') + ' to sign in…');
+    try {
+      window.srAuth.oauth(provider).then(function (r) {
+        /* Success means the browser is leaving for the provider;
+         * only a failure comes back as a settled result. */
+        if (r && !r.ok) {
+          acctStatus('Sign-in failed: ' + (r.error && r.error.message ? r.error.message : 'unknown error'), true);
+        }
+      }).catch(function (e) {
+        acctStatus('Sign-in failed: ' + (e && e.message ? e.message : 'unknown error'), true);
+      });
+    } catch (e) {
+      acctStatus('Sign-in failed: ' + (e && e.message ? e.message : 'unknown error'), true);
+    }
+  }
+
+  async function acctSubmit() {
+    var emEl = document.getElementById('fr-acct-email');
+    var pwEl = document.getElementById('fr-acct-password');
+    var email = emEl ? String(emEl.value || '').trim() : '';
+    var password = pwEl ? String(pwEl.value || '') : '';
+    if (!email || !password) {
+      acctStatus(acctMode === 'signin' ? 'Enter your email and password first.' : 'Enter an email and a password first.', true);
+      return;
+    }
+    if (!window.srAuth) {
+      acctStatus('Sign-in is unavailable right now — check your connection and try again.', true);
+      return;
+    }
+    var btn = document.getElementById('fr-acct-submit');
+    if (btn) btn.disabled = true;
+    try {
+      if (acctMode === 'signin') {
+        acctStatus('Signing in…');
+        await window.srAuth.signIn(email, password);
+        finishAccount();
+      } else {
+        acctStatus('Creating your account…');
+        var d = await window.srAuth.signUp(email, password);
+        if (d && d.session) {
+          /* Autoconfirm projects only; production has Confirm
+           * email ON and takes the pending branch below. */
+          finishAccount();
+        } else {
+          showAcctPending(email);
+        }
+      }
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      acctStatus((acctMode === 'signin' ? 'Sign-in failed: ' : 'Sign-up failed: ') +
+        (e && e.message ? e.message : 'unknown error'), true);
+    }
+  }
+
+  /* Check-your-email state (Confirm email ON): the account exists
+   * but there is no session yet, so the gate stays up. The poll
+   * keeps running — when the confirmation lands (the link opens
+   * the app, a session is restored) finishAccount fires on its
+   * own; the copy says exactly that. */
+  function showAcctPending(email) {
+    var h = '<div class="fr-kicker">Almost there</div>' +
+      '<h2 class="fr-h">Check your email</h2>' +
+      '<p class="fr-sub">We sent a confirmation link to <b>' + esc(email) + '</b>. ' +
+      'Tap it, then come back here — this screen finishes on its own once you\u2019re confirmed.</p>' +
+      '<div class="status fr-acct-status" id="fr-acct-status" role="status"></div>' +
+      '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-acct-resend">Resend the email</button>' +
+      '<button type="button" class="fr-acct-toggle" id="fr-acct-change">Use a different email</button></div>';
+    body.innerHTML = h;
+    overlay.hidden = false;
+    holdScroll();
+    var rb = document.getElementById('fr-acct-resend');
+    if (rb) rb.addEventListener('click', async function () {
+      rb.disabled = true;
+      try {
+        await window.srAuth.resend(email);
+        acctStatus('Sent again — check your inbox (and spam, just in case).');
+      } catch (e) {
+        acctStatus('Could not resend: ' + (e && e.message ? e.message : 'unknown error'), true);
+      }
+      rb.disabled = false;
+    });
+    var ch = document.getElementById('fr-acct-change');
+    if (ch) ch.addEventListener('click', function () { renderAccountForm(); });
+  }
+
+  function stopAcctPoll() {
+    if (acctPoll) { clearInterval(acctPoll); acctPoll = null; }
+  }
+  function acctPollOnce() {
+    if (acctDone || overlay.hidden) { stopAcctPoll(); return; }
+    try {
+      if (window.srSyncUserId && window.srSyncUserId()) { finishAccount(); return; }
+    } catch (e) {}
+    try {
+      if (window.srAuth && typeof window.srAuth.session === 'function') {
+        window.srAuth.session().then(function (s) { if (s) finishAccount(); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function startAcctPoll() {
+    stopAcctPoll();
+    setTimeout(acctPollOnce, 300);
+    acctPoll = setInterval(acctPollOnce, 1200);
+  }
+
+  function fireSignup() {
+    try {
+      var ev;
+      try { ev = new CustomEvent('sr-signup', { detail: {} }); }
+      catch (e2) { ev = document.createEvent('Event'); ev.initEvent('sr-signup', true, false); }
+      window.dispatchEvent(ev);
+    } catch (e) {}
+  }
+
+  /* The ONLY exit from the account step: a session exists. Runs
+   * the completion the flow always had — the pickers' delivery or
+   * the skippers' Top-10 landing — which fires 'sr-firstrun-done'
+   * and starts the tour. */
+  function finishAccount() {
+    if (acctDone) return;
+    acctDone = true;
+    stopAcctPoll();
+    fireSignup();
+    if (pendingSkip) completeSkip(); else completeFlow();
   }
 
   var finishedFlag = false;
@@ -17181,6 +17511,29 @@ if (typeof document !== 'undefined' && document.getElementById) {
         showGrid();
       } catch (err) {}
     });
+  } catch (e) {}
+
+  /* Account-step resume (2026-12-05): a device that reached the
+   * account step but never finished it — the app was closed on
+   * the form, on the check-your-email state, or on the way back
+   * from an OAuth provider — re-presents the step on this open.
+   * sr_onboard_v1 is already set by then (the quiz set it), so
+   * nothing else in the boot path would stop the user at the
+   * gate; this check is what makes the gate hold across opens.
+   * If the returning load already carries a session (the email
+   * confirmation link and the OAuth return both land this way),
+   * the account screen's poll sees it within a beat and finishes
+   * the flow — form flash and all — into the tour. Devices with
+   * any other stage (mid-flow, 'done', or no first-run state at
+   * all — every legacy user) are untouched: nobody who already
+   * completed onboarding is ever re-gated. */
+  try {
+    var rst = readState();
+    if (rst && rst.stage === 'account') {
+      pendingSkip = !!rst.skipped;
+      if (rst.picks && rst.picks.length) flowPicks = rst.picks.slice();
+      showAccount();
+    }
   } catch (e) {}
 
   /* Test hook (harness only; harmless in production). */

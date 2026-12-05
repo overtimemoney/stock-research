@@ -1584,6 +1584,18 @@ a.set-row { text-decoration: none; }
 .fr-continue { width: 100%; }
 .fr-continue:disabled { opacity: .45; cursor: default; }
 .fr-skip { display: block; margin: 12px auto 0; background: none; border: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 4px; }
+/* Mandatory account step (2026-12-05): the first-run flow's final
+ * screen. It reuses the sync form's pieces — .btn-oauth buttons,
+ * global label/input styling, .status lines — with the overlay's
+ * own rhythm: stacked fields, one gold primary in .fr-foot, and a
+ * quiet text toggle under it (mode switch, NOT a skip — the step
+ * has no dismiss). */
+#fr-acct-oauth { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+#fr-acct-oauth[hidden] { display: none; }
+#fr-body label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 0 10px; }
+.fr-acct-status { min-height: 18px; margin: 2px 0 4px; }
+.fr-acct-toggle { display: block; margin: 12px auto 0; background: none; border: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 4px; }
+#fr-acct-resend:disabled { opacity: .45; cursor: default; }
 .fr-stage { display: flex; align-items: center; gap: 10px; padding: 13px 2px; font-size: 15px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--row-line); }
 .fr-stage .fr-dot { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 15px; color: transparent; }
 .fr-stage.on { color: var(--ink); }
