@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205150349';
+var APP_BUILD = 'stock-research-20261205151017';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12356,6 +12356,18 @@ async function pfOutlookKick() {
   pfOutlookRunning = false;
   if ($('pf-outlook')) pfRenderOutlook();
 }
+/* Score a just-added holding right away (Justin's ask, 2026-12-05):
+ * the moment a position goes in, run the full fill for that ticker --
+ * the light valuation, then the full fetch behind the projection --
+ * register it for the server's daily CAGR precompute, and repaint
+ * the Outlook card so the new holding is already in the averages
+ * instead of waiting for a later pass to notice it. */
+async function pfScoreNewPosition(T) {
+  try { wlCagrSync(); } catch (e) {}
+  try { await fetchWlValuation(T); } catch (e) {}
+  try { await fetchWlProjCagr(T); } catch (e) {}
+  if ($('pf-outlook')) pfRenderOutlook();
+}
 
 /* ============================== portfolio vs S&P 500 ============================== */
 /* Benchmark tracker: rebuilds the portfolio's daily value from the
@@ -14065,6 +14077,7 @@ function initApp() {
     status.className = 'status'; status.textContent = '';
     pfSetForm(false);
     renderPortfolio(true);
+    pfScoreNewPosition(T);
   });
   $('pf-refresh').addEventListener('click', function () { renderPortfolio(true); });
   var pfBtn = document.querySelector('.tabbar button[data-tab="portfolio"]');
