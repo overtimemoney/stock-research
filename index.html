@@ -258,7 +258,6 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
             <option value="ticker">Ticker A–Z</option>
           </select>
         </label>
-        <button id="wl-refresh" class="btn-mini" type="button"><svg class="ico" style="width:14px;height:14px;vertical-align:-2px" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Refresh prices</button>
       </span>
     </div>
     <div id="wl-list"></div>
@@ -294,7 +293,13 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
     </div>
     <div class="row-between wl-tools pf-ov">
       <span id="pf-status" class="status"></span>
-      <span class="wl-tools-r"><button id="pf-refresh" class="btn-mini" type="button"><svg class="ico" style="width:14px;height:14px;vertical-align:-2px" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Refresh prices</button></span>
+      <span class="wl-tools-r"><label class="wl-sort-lab">Sort
+          <select id="pf-sort" aria-label="Sort portfolio">
+            <option value="weight">Weight</option>
+            <option value="cagr">Expected return</option>
+            <option value="score">Overall score</option>
+          </select>
+        </label></span>
     </div>
     <div id="pf-list" class="pf-ov"></div>
   </section>

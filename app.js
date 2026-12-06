@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206055231';
+var APP_BUILD = 'stock-research-20261206144831';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12191,6 +12191,102 @@ function briefLineStop() {
   if (briefLineTimer) { clearInterval(briefLineTimer); briefLineTimer = null; }
 }
 
+/* Pull-to-refresh (Justin's ask, 2026-12-06): swipe down from the
+ * very top of a tab, Instagram-style, and that tab's data reloads.
+ * It replaces the Refresh prices buttons, removed the same day.
+ * Only tabs with something to refresh engage; form fields and the
+ * chart zoomer keep their own touch behaviour, and sheets live
+ * outside <main> so they never see the gesture. */
+var PTR_THRESHOLD = 56;
+function ptrAction() {
+  var active = document.querySelector('.tab.active');
+  if (!active) return null;
+  switch (active.id) {
+    case 'tab-watchlist': return function () { return renderWatchlist(true); };
+    case 'tab-portfolio': return function () { return renderPortfolio(true); };
+    case 'tab-market': return function () { return loadMarket(true); };
+    case 'tab-scorecard': return lastStock ? function () { return runSearch(lastStock.ticker, true); } : null;
+    case 'tab-tools':
+      if (document.querySelector('#tool-pj.active')) return function () { return loadProjectionTicker(); };
+      if (document.querySelector('#tool-charts.active')) return function () { return loadQm(); };
+      if (document.querySelector('#tool-cmp.active')) return function () { return runCompare(); };
+      if (document.querySelector('#tool-scr.active')) return function () { return runScreener(); };
+      return null;
+    default: return null;
+  }
+}
+function ptrInit() {
+  var main = document.querySelector('main');
+  if (!main || $('ptr-ind')) return;
+  var ind = document.createElement('div');
+  ind.id = 'ptr-ind';
+  ind.setAttribute('aria-hidden', 'true');
+  ind.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  document.body.appendChild(ind);
+  var startY = null, startX = null, pull = 0, action = null, busy = false, claimed = false;
+  function paint() {
+    ind.style.opacity = String(Math.min(1, pull / PTR_THRESHOLD));
+    ind.style.transform = 'translate(-50%, ' + (pull - 52) + 'px) rotate(' + (pull * 2.6) + 'deg)';
+  }
+  function reset() {
+    pull = 0;
+    ind.style.opacity = '0';
+    ind.style.transform = 'translate(-50%, -52px)';
+  }
+  /* Capture phase on purpose: the watchlist scan card's swipe
+   * pager swallows touchmoves in the bubble phase, and it sits
+   * exactly where a pull starts. PTR watches first and claims
+   * only a clearly vertical downward pull (dy dominant), so
+   * horizontal swipes and chart scrubs are never stolen. */
+  main.addEventListener('touchstart', function (e) {
+    if (busy || main.scrollTop > 0 || e.touches.length !== 1) { startY = null; return; }
+    var t = e.target;
+    if (t.closest && t.closest('input, textarea, select, canvas, .qm-zoomer')) { startY = null; return; }
+    action = ptrAction();
+    startY = action ? e.touches[0].clientY : null;
+    startX = action ? e.touches[0].clientX : null;
+    pull = 0; claimed = false;
+  }, { passive: true, capture: true });
+  main.addEventListener('touchmove', function (e) {
+    if (startY === null || busy) return;
+    var dy = e.touches[0].clientY - startY;
+    var dx = e.touches[0].clientX - startX;
+    if (!claimed && dy > 12 && dy > Math.abs(dx) * 1.4) claimed = true;
+    if (!claimed) { pull = 0; return; }
+    e.stopPropagation();
+    if (dy <= 0) { pull = 0; paint(); return; }
+    if (main.scrollTop > 0) { startY = null; reset(); return; }
+    pull = Math.min(96, dy * 0.45);
+    paint();
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+  /* If the browser cancels the stream mid-pull (the touch target
+   * was re-rendered out from under the finger, or the OS took the
+   * gesture), never leave the badge frozen on screen. */
+  main.addEventListener('touchcancel', function () {
+    if (busy) return;
+    startY = null; claimed = false; reset();
+  }, { capture: true });
+  main.addEventListener('touchend', function (e) {
+    if (startY === null) return;
+    startY = null;
+    if (claimed) e.stopPropagation();
+    claimed = false;
+    if (pull < PTR_THRESHOLD || !action) { reset(); return; }
+    busy = true;
+    ind.style.opacity = '1';
+    ind.style.transform = 'translate(-50%, 10px)';
+    ind.classList.add('ptr-on');
+    var t0 = Date.now();
+    var done = function () {
+      var wait = Math.max(0, 650 - (Date.now() - t0));
+      setTimeout(function () { ind.classList.remove('ptr-on'); reset(); busy = false; }, wait);
+    };
+    try { var r = action(); if (r && r.then) r.then(done, done); else done(); }
+    catch (err) { done(); }
+  }, { capture: true });
+}
+
 var briefInFlight = {};
 async function loadBriefing(d) {
   var zone = $('sc-brief-zone');
@@ -12405,7 +12501,10 @@ async function renderPortfolio(doFetch) {
       if (isNum(costTot)) { totCost += costTot; anyCost = true; }
       if (isNum(val) && isNum(qt.dayChg)) { dayNum += val * qt.dayChg; dayDen += val; }
     }
-    return { p: p, qt: qt, px: px, val: val, inc: inc, gain: gain, gainPct: gainPct, closed: closed };
+    var cgM = (!closed && isNum(px)) ? overallCachedCagr(p.ticker, px) : null;
+    return { p: p, qt: qt, px: px, val: val, inc: inc, gain: gain, gainPct: gainPct, closed: closed,
+      cagr: (cgM && isNum(cgM.cagr)) ? cgM.cagr : null,
+      mScore: (!closed && isNum(px)) ? pfOutlookScore(p.ticker, cgM ? cgM.cagr : null) : null };
   });
   var anyPx = totVal > 0;
   var dayPct = dayDen > 0 ? dayNum / dayDen : null;
@@ -12414,8 +12513,21 @@ async function renderPortfolio(doFetch) {
   var sliceColors = pfPaletteColors(ranked.length);
   var colorOf = {};
   ranked.forEach(function (r, i) { colorOf[r.p.ticker] = sliceColors[i]; });
-  // Holdings list: biggest first, like the reference.
-  var ordered = rows.slice().sort(function (a, b) { return (b.val || 0) - (a.val || 0); });
+  // Holdings list order (Justin's asks): biggest first by default;
+  // the Sort dropdown can order by expected return (projected CAGR)
+  // or Overall score instead -- holdings missing that number sink
+  // to the bottom, ties fall back to weight.
+  var pfMode = pfSortMode();
+  var byVal = function (a, b) { return (b.val || 0) - (a.val || 0); };
+  var ordered = rows.slice().sort(function (a, b) {
+    if (pfMode === 'cagr' || pfMode === 'score') {
+      var ka = pfMode === 'cagr' ? a.cagr : a.mScore;
+      var kb = pfMode === 'cagr' ? b.cagr : b.mScore;
+      if (isNum(ka) && isNum(kb) && ka !== kb) return kb - ka;
+      if (isNum(ka) !== isNum(kb)) return isNum(ka) ? -1 : 1;
+    }
+    return byVal(a, b);
+  });
   var html = '';
   ordered.forEach(function (r) {
     var p = r.p, qt = r.qt;
@@ -12606,6 +12718,11 @@ async function renderPortfolio(doFetch) {
  * missing and the card re-renders (and re-animates) when it lands. */
 var pfOutlookShown = { score: null, cagr: null };
 var pfOutlookRunning = false;
+var PF_SORT_KEY = 'sr_pf_sort_v1';
+function pfSortMode() {
+  var m = lsGet(PF_SORT_KEY, 'weight');
+  return (m === 'cagr' || m === 'score') ? m : 'weight';
+}
 function pfOutlookScore(T, cagr) {
   var cache = lsGet(CACHE_KEY, {});
   var hit = cache[T];
@@ -12732,6 +12849,7 @@ async function pfOutlookKick() {
   await Promise.all([worker(), worker()]);
   pfOutlookRunning = false;
   if ($('pf-outlook')) pfRenderOutlook();
+  if (pfSortMode() !== 'weight' && document.querySelector('#tab-portfolio.active')) renderPortfolio(false);
 }
 /* Score a just-added holding right away (Justin's ask, 2026-12-05):
  * the moment a position goes in, run the full fill for that ticker --
@@ -14034,13 +14152,13 @@ function renderMarket() {
   el.innerHTML = html || '<p class="status">The gauges didn\u2019t come back this time. Pull the tab again in a moment.</p>';
 }
 
-async function loadMarket() {
+async function loadMarket(force) {
   var el = $('mkt-list');
   if (!el || mktLoading) return;
   var cached = null;
   try { cached = JSON.parse(localStorage.getItem(MKT_KEY) || 'null'); } catch (e) {}
   if (cached && cached.bundle) { mktBundle = cached.bundle; renderMarket(); }
-  if (cached && Date.now() - cached.ts < 3 * 3600 * 1000) return;
+  if (cached && !force && Date.now() - cached.ts < 3 * 3600 * 1000) return;
   /* First-ever open (nothing cached to paint): skeleton panels while
    * the bundle loads, instead of a blank tab. The success and error
    * paths below both overwrite this. */
@@ -14456,7 +14574,12 @@ function initApp() {
     renderPortfolio(true);
     pfScoreNewPosition(T);
   });
-  $('pf-refresh').addEventListener('click', function () { renderPortfolio(true); });
+  var pfSortSel = $('pf-sort');
+  if (pfSortSel) {
+    pfSortSel.value = pfSortMode();
+    pfSortSel.addEventListener('change', function () { lsSet(PF_SORT_KEY, pfSortSel.value); renderPortfolio(false); });
+  }
+  ptrInit();
   var pfBtn = document.querySelector('.tabbar button[data-tab="portfolio"]');
   if (pfBtn) pfBtn.addEventListener('click', function () { renderPortfolio(!pfFetchedOnce); });
   renderPortfolio(false);
@@ -14608,7 +14731,6 @@ function initApp() {
     addToWatchlist(t, isNum(target) ? target : null);
     $('wl-ticker').value = ''; $('wl-target').value = '';
   });
-  $('wl-refresh').addEventListener('click', function () { renderWatchlist(true); });
   try { setTimeout(function () { try { maybeStartScan(); } catch (e) {} }, 4000); } catch (e) {}
   try { maybeStartScan(); } catch (e) { try { scanDiag('maybeStartScan threw: ' + (e && e.message)); } catch (e2) {} }
   /* Henry: pre-render the Market tab in the background (its own

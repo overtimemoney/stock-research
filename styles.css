@@ -369,7 +369,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
  * a separator above it — while the subs keep the small muted
  * treatment and sit slightly indented, so the nesting reads at
  * a glance. One highlighted level only. */
-.ceo-toggle.more-toggle { min-height: 48px; padding: 12px 2px; margin: 12px 0 2px; border-top: 1px solid var(--line); }
+.ceo-toggle.more-toggle { min-height: 48px; padding: 12px 2px; margin: 12px 0 2px; border-top: 1px solid var(--line); border-radius: 0; }
 .ceo-toggle.more-toggle .ceo-line { font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: .01em; }
 .ceo-toggle.more-toggle .ceo-chev { font-size: 15px; }
 .more-body .ceo-toggle { padding-left: 10px; }
@@ -870,6 +870,12 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .pro-inc { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 16px; }
 .pro-inc-t { font-weight: 800; font-size: 15px; margin-bottom: 2px; }
 .brief-sum { margin-top: 12px; }
+/* Pull-to-refresh badge (2026-12-06): a gold circular-arrow chip
+ * that follows the pull from the top of the screen and spins
+ * while the tab reloads. Position/opacity are driven inline. */
+#ptr-ind { position: fixed; top: 0; left: 50%; z-index: 300; width: 38px; height: 38px; border-radius: 50%; background: var(--elev); border: 1px solid var(--line); color: var(--gold); display: flex; align-items: center; justify-content: center; opacity: 0; transform: translate(-50%, -52px); pointer-events: none; box-shadow: var(--shadow); }
+#ptr-ind.ptr-on svg { animation: ptr-spin 0.8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
 .brief-p { margin: 0 0 8px; line-height: 1.45; }
 .brief-p:last-child { margin-bottom: 0; }
 /* Briefing loading line (2026-12-05, modeled on Claude's loading
