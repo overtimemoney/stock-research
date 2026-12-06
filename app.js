@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206193457';
+var APP_BUILD = 'stock-research-20261206202949';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15354,12 +15354,21 @@ function initApp() {
     var email = uid && un ? String(un.textContent || '').trim() : '';
     var pro = false;
     try { pro = srPro(); } catch (e) {}
-    em.textContent = email ? 'Signed in as ' + email : 'Not signed in';
+    /* Guest state (2026-12-06): a device that took the first-run
+     * "Continue without an account" exit (sr_guest_v1) and never
+     * signed in gets guest copy here, and the gold button becomes
+     * the convert path — its click already routes a signed-out
+     * user to the sign-in/sign-up form, whose afterSignIn
+     * reconcile carries the guest's on-device data up. */
+    var guest = false;
+    try { guest = !email && !!localStorage.getItem('sr_guest_v1'); } catch (e) {}
+    em.textContent = email ? 'Signed in as ' + email
+      : (guest ? 'Guest — no account. Your data stays on this device.' : 'Not signed in');
     var plan = $('acct-plan');
     if (plan) plan.innerHTML = pro ? '<span class="pro-pill">PRO</span> Mispriced Pro' : 'Free';
     var authBtn = $('acct-auth-btn');
     if (authBtn) {
-      authBtn.textContent = email ? 'Sign out' : 'Sign in';
+      authBtn.textContent = email ? 'Sign out' : (guest ? 'Create an account' : 'Sign in');
       authBtn.className = email ? 'btn-ghost' : 'btn-gold';
     }
     var hint = $('set-val-account');
@@ -16251,6 +16260,12 @@ if (typeof document !== 'undefined' && document.getElementById) {
     currentUser = user || null;
     showAuthState();
     if (!currentUser) return;
+    /* A session ends guest mode (2026-12-06): a tester who took
+     * the "Continue without an account" exit and later creates an
+     * account is an account holder from here on — drop the
+     * sr_guest_v1 flag so a later sign-out reads as signed out,
+     * not as a guest. */
+    try { localStorage.removeItem('sr_guest_v1'); } catch (e) {}
     /* Beta spot claims ride on SESSION ESTABLISHMENT (sign-in, or a
      * session restored on load), never on signUp: with Confirm email
      * ON, signUp returns no session, and an unconfirmed sign-up must
@@ -16684,7 +16699,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * an answer, which lands on that question's reveal page (verdict +
  * the user's pick vs the correct figure, shown big). showPage() is
  * the single navigation point: it drives the progress bar (7 even
- * steps; the label still counts questions) and fires the screen
+ * steps; no question counter — Justin, 2026-12-06) and fires the screen
  * tallies — q1 when question page 1 displays, q2 when question
  * page 2 displays, final when the final screen displays.
  *
@@ -16788,14 +16803,12 @@ if (typeof document !== 'undefined' && document.getElementById) {
     }
 
     /* Progress header (signage only): the bar fills evenly across
-     * the seven pages of the flow — page n fills n/7 of the bar —
-     * while the label still counts questions: setup/reveal pages
-     * carry their question's label, the final page reads "Done". */
+     * the seven pages of the flow — page n fills n/7 of the bar.
+     * No question counter anywhere (Justin, 2026-12-06): questions
+     * are not numbered, so the bar is the only progress signage. */
     function setProgress(page) {
-      var label = document.getElementById('ob-step-label');
       var fill = document.getElementById('ob-bar-fill');
       if (fill) fill.style.width = (page * 100 / 7) + '%';
-      if (label) label.textContent = page >= 7 ? 'Done' : 'Question ' + (page <= 3 ? 1 : 2) + ' of 2';
     }
 
     /* The seven pages, in order. showPage() is the ONLY way the
@@ -17847,10 +17860,19 @@ if (typeof document !== 'undefined' && document.getElementById) {
    * to sign up to use the app now. No more soft push."): the
    * commitment tap no longer completes the flow — it lands on the
    * account screen, and only an established session completes it
-   * (finishAccount -> completeFlow / completeSkip, unchanged). */
+   * (finishAccount -> completeFlow / completeSkip, unchanged).
+   * Guest exit added 2026-12-06 (Justin's call — the link is going
+   * out to testers and the hard gate blocks them): the account
+   * screen also offers "Continue without an account", which
+   * completes the flow as a guest (finishAsGuest). The choice is
+   * remembered in sr_guest_v1 (LOCAL-ONLY, never synced). */
   var acctMode = 'signup'; /* 'signup' | 'signin' */
   var acctPoll = null;
   var acctDone = false;
+  var GUEST_KEY = 'sr_guest_v1';
+  function markGuest() {
+    try { localStorage.setItem(GUEST_KEY, JSON.stringify({ ts: Date.now() })); } catch (e) {}
+  }
 
   function readGoal() {
     try { var r = localStorage.getItem(GOAL_KEY); return r ? JSON.parse(r) : null; }
@@ -18307,10 +18329,16 @@ if (typeof document !== 'undefined' && document.getElementById) {
 
   /* ---- Mandatory account step (2026-12-05) ---------------------
    * The final first-run screen, after the commitment, on BOTH
-   * paths (pickers and skippers). HARD GATE: there is no skip, no
-   * dismiss and no other exit — the overlay stays up until a
-   * session exists, and the flow's own completions
-   * (completeFlow / completeSkip) run only from finishAccount.
+   * paths (pickers and skippers). HARD GATE (2026-12-05): there
+   * was no skip, no dismiss and no other exit — the overlay
+   * stayed up until a session existed, and the flow's own
+   * completions (completeFlow / completeSkip) ran only from
+   * finishAccount. GUEST EXIT (2026-12-06, Justin's explicit
+   * override — testers are being sent the link): the form now
+   * also carries a quiet "Continue without an account" button;
+   * finishAsGuest runs the same completions with no session, no
+   * 'sr-signup' and no sync, and marks the device a guest in
+   * sr_guest_v1 so the gate never re-blocks it.
    * The form is this module's own rendering, but every auth call
    * goes through window.srAuth — the sync module's client, its
    * afterSignIn funnel (beta claim, Pro refresh, reconcile) and
@@ -18360,7 +18388,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
       '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-acct-submit">' +
       (signingIn ? 'Sign in' : 'Create account') + '</button>' +
       '<button type="button" class="fr-acct-toggle" id="fr-acct-toggle">' +
-      (signingIn ? 'New to Mispriced? Create an account' : 'I already have an account') + '</button></div>';
+      (signingIn ? 'New to Mispriced? Create an account' : 'I already have an account') + '</button>' +
+      '<button type="button" class="fr-acct-toggle" id="fr-acct-guest">Continue without an account</button></div>';
     body.innerHTML = h;
     overlay.hidden = false;
     holdScroll();
@@ -18381,6 +18410,8 @@ if (typeof document !== 'undefined' && document.getElementById) {
       acctMode = (acctMode === 'signup') ? 'signin' : 'signup';
       renderAccountForm();
     });
+    var gs = document.getElementById('fr-acct-guest');
+    if (gs) gs.addEventListener('click', finishAsGuest);
   }
 
   function paintAcctOAuth() {
@@ -18526,6 +18557,27 @@ if (typeof document !== 'undefined' && document.getElementById) {
     acctDone = true;
     stopAcctPoll();
     fireSignup();
+    if (pendingSkip) completeSkip(); else completeFlow();
+  }
+
+  /* The guest exit (2026-12-06): completes the flow exactly like
+   * finishAccount, minus everything account-bound. Deliberately
+   * NO fireSignup — no beta claim, no Pro refresh: a guest is a
+   * regular-tier user with no session, so the written outputs
+   * stay Pro-gated and the Worker's account-token routes stay
+   * closed, exactly as for any signed-out user. No sync either:
+   * the sync layer only pushes for a signed-in user, so a
+   * guest's data lives on-device in localStorage. The completion
+   * writes stage 'done', so a returning guest is never re-gated;
+   * sr_guest_v1 remembers the choice and Settings -> Account
+   * offers the sign-in that converts them later (the standard
+   * afterSignIn reconcile then carries their on-device data into
+   * the account, same as any fresh sign-up). */
+  function finishAsGuest() {
+    if (acctDone) return;
+    acctDone = true;
+    stopAcctPoll();
+    markGuest();
     if (pendingSkip) completeSkip(); else completeFlow();
   }
 
