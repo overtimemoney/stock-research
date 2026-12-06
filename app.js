@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206165045';
+var APP_BUILD = 'stock-research-20261206170750';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2079,6 +2079,27 @@ function pjMedian(vals) {
   if (!n) return null;
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 }
+/* Confirmation factor for the growth-slowing trim (Justin's
+ * call, 2026-12-06): the raw trim fires off the final year's
+ * pace alone, but a fade only counts in proportion to how much
+ * of the post-peak path actually faded. Count the steps after
+ * the peak pace: the share of them running under half the peak
+ * scales the trim -- adjusted = 1 - (1 - raw) x share. AMD's
+ * fade (+131 -> +56 -> +13) is confirmed at every step, so its
+ * x0.50 stands; TSM's drop lives in a single final year after
+ * growth re-accelerated (+32 -> +24 -> -12), so only half of
+ * its trim counts (x0.75). Applied to every use of the slowdown
+ * curve: the exit P/E trim, the extrapolation fade and the
+ * revenue-mode P/S trim. */
+function pjSlowConfirm(paces, raw) {
+  if (!paces || paces.length < 2 || !(raw < 1)) return raw;
+  var peak = Math.max.apply(null, paces);
+  var post = paces.slice(paces.indexOf(peak) + 1);
+  if (!post.length) return raw;
+  var faded = 0;
+  for (var i = 0; i < post.length; i++) if (post[i] < peak * 0.5) faded++;
+  return 1 - (1 - raw) * (faded / post.length);
+}
 function pjComputeExitPe(d) {
   if (!d) return null;
   var pts = [];
@@ -2202,6 +2223,7 @@ function pjComputeExitPe(d) {
       exitSlow = ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25;
     }
   }
+  exitSlow = pjSlowConfirm(stepG, exitSlow);
   var mult = base * growth * margin * exitSlow;
   if (!isNum(mult) || mult <= 0) return null;
   return { mult: mult, base: base, growth: growth, margin: margin, exitSlow: exitSlow, src: peSrc, peMed: peMed };
@@ -2329,7 +2351,7 @@ function pjRevSlowdown(d) {
   var peak = Math.max.apply(null, g), last = g[g.length - 1];
   if (peak > 20 && last < peak * 0.5) {
     var ratio = Math.max(0, last / peak);
-    return ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25;
+    return pjSlowConfirm(g, ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25);
   }
   return 1;
 }
@@ -5859,6 +5881,7 @@ function pjExtrapFade(series) {
     var ratio = Math.max(0, gLast / peak);
     fade = ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25;
   }
+  fade = pjSlowConfirm(series, fade);
   /* Any end-of-path slowdown fades too (Justin's rule, 2026-11-29):
    * when the last analyst year grew slower than the year before it,
    * the invented years keep slowing at that same proportion
@@ -8887,7 +8910,7 @@ async function wlFillPass(tickers) {
  * ticker per day (the sub-loads are day-cached at their own layers,
  * so this is mostly assembly after the first run). A stored null
  * means "no analyst path today" and is not retried until tomorrow. */
-var WLPROJ_KEY = 'sr_wlproj_v4';
+var WLPROJ_KEY = 'sr_wlproj_v5';
 /* Whether T's displayed CAGR still needs an on-device compute:
  * no entry for today, or a partial entry (computed without the
  * P/E history) older than an hour. The watchlist render gate
