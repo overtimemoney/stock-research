@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206013549';
+var APP_BUILD = 'stock-research-20261206035718';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4815,6 +4815,7 @@ function renderScorecard(d) {
   projStripFill('sc-proj', d.ticker);
   overallFill('sc-overall-v', d);
   loadBriefing(d);
+  if (!d.about) loadAboutLate(d.ticker);
   loadStockNews('sc', d.ticker);
   bindEpsChart(d);
   loadTxSection(d);
@@ -11971,6 +11972,46 @@ async function loadFilSummary(T) {
     var z2 = $('fil-sum-zone');
     if (z2) z2.innerHTML = '';
   }
+}
+
+/* About late fill (2026-12-05): the company description loads in
+ * fetchStock's slow business stage, so a first paint -- or a view
+ * whose About fetch lost its relay race -- can show the scorecard
+ * with no About paragraph at all, and nothing ever retried it
+ * (Justin, on AAPL: "Where is the about section"). When a render
+ * has no About, fetch just that piece again in the background and
+ * slip the paragraph in above the briefing zone when it lands;
+ * the scorecard cache record is patched too, so the next render
+ * has it from the start. */
+var aboutLateRunning = {};
+async function loadAboutLate(T) {
+  if (aboutLateRunning[T]) return;
+  aboutLateRunning[T] = true;
+  try {
+    var html = await relayFetch('https://stockanalysis.com/stocks/' + encodeURIComponent(T) + '/', {
+      timeout: 20000,
+      validate: function (t) { return t.indexOf('About ' + T + '</h2>') !== -1; }
+    });
+    var about = parseSAAbout(html);
+    if (!about) return;
+    var cache = lsGet(CACHE_KEY, {});
+    if (cache[T] && cache[T].data && !cache[T].data.about) {
+      cache[T].data.about = about;
+      lsSet(CACHE_KEY, cache);
+    }
+    if (!lastStock || lastStock.ticker !== T) return;
+    var zone = $('sc-brief-zone');
+    if (!zone || document.getElementById('sc-about')) return;
+    lastStock.about = about;
+    var abLong = about.length > 240;
+    var tpl = document.createElement('template');
+    tpl.innerHTML = '<div class="sc-about' + (abLong ? ' clamp' : '') + '" id="sc-about">' + esc(about) + '</div>' +
+      (abLong ? '<button type="button" class="sc-about-btn" data-about-toggle aria-expanded="false">Read more</button>' : '');
+    while (tpl.content.firstChild) zone.parentNode.insertBefore(tpl.content.firstChild, zone);
+  } catch (e) {
+    /* the paragraph simply stays missing on this view */
+  }
+  aboutLateRunning[T] = false;
 }
 
 /* Company briefing (Justin's ask, 2026-12-05): every important
