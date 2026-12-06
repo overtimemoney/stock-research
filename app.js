@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206160313';
+var APP_BUILD = 'stock-research-20261206161712';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2004,6 +2004,37 @@ async function pjEnsurePe5y(d) {
   return d;
 }
 
+/* Revenue-growth inputs to the exit multiple, shared by the
+ * exit P/E and the exit P/S (extracted verbatim from pjComputeExitPe,
+ * 2026-12-06): forecast revenue deceleration plus the quarterly
+ * revenue acceleration read. The EPS-fall penalty stays in the
+ * P/E caller -- it is an earnings signal, not a sales one. */
+function pjExitGrowthBase(d) {
+  var decel = 0, accelPts = 0;
+  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
+  if (d.revFcst && isNum(d.revFcst.gThis) && isNum(d.revFcst.gNext)) decel = (d.revFcst.gNext - d.revFcst.gThis) * 0.004;
+  var estIdx = [];
+  rp.forEach(function (r, i) { if (r.est) estIdx.push(i); });
+  function rpGrowth(k) { return (k >= 1 && rp[k - 1].rev > 0) ? (rp[k].rev / rp[k - 1].rev - 1) * 100 : null; }
+  if (!d.revFcst && estIdx.length >= 2) {
+    var gF = rpGrowth(estIdx[0]), gL = rpGrowth(estIdx[estIdx.length - 1]);
+    if (isNum(gF) && isNum(gL)) decel = (gL - gF) * 0.004;
+  } else if (!d.revFcst && estIdx.length === 1 && estIdx[0] >= 2) {
+    var gP = rpGrowth(estIdx[0] - 1), gO = rpGrowth(estIdx[0]);
+    if (isNum(gP) && isNum(gO)) decel = (gO - gP) * 0.004;
+  }
+  var rq = d.revQ || [], yoy = [];
+  for (var qi = 4; qi < rq.length; qi++) {
+    if (isNum(rq[qi]) && isNum(rq[qi - 4]) && rq[qi - 4] > 0) yoy.push((rq[qi] / rq[qi - 4] - 1) * 100);
+  }
+  if (yoy.length >= 4) {
+    var l2 = (yoy[yoy.length - 1] + yoy[yoy.length - 2]) / 2;
+    var p2 = (yoy[yoy.length - 3] + yoy[yoy.length - 4]) / 2;
+    accelPts = Math.max(-20, Math.min(20, l2 - p2));
+  }
+  return { decel: decel, accelPts: accelPts };
+}
+
 /* ---- Exit P/E v2 (Justin's spec, locked 2026-11-10; replaces the
  * 2026-11-01 EPS-matched rule) ----
  * Exit P/E = base x growth factor x margin factor.
@@ -2110,28 +2141,8 @@ function pjComputeExitPe(d) {
   var base = peSrc === 'sector' ? peMed : wSum / ySum;
   if (peSrc === 'history' && pts.length < 4 && peMed && base > peMed) { base = peMed; peSrc = 'capped'; }
   /* --- growth factor --- */
-  var decel = 0, accelPts = 0;
-  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
-  if (d.revFcst && isNum(d.revFcst.gThis) && isNum(d.revFcst.gNext)) decel = (d.revFcst.gNext - d.revFcst.gThis) * 0.004;
-  var estIdx = [];
-  rp.forEach(function (r, i) { if (r.est) estIdx.push(i); });
-  function rpGrowth(k) { return (k >= 1 && rp[k - 1].rev > 0) ? (rp[k].rev / rp[k - 1].rev - 1) * 100 : null; }
-  if (!d.revFcst && estIdx.length >= 2) {
-    var gF = rpGrowth(estIdx[0]), gL = rpGrowth(estIdx[estIdx.length - 1]);
-    if (isNum(gF) && isNum(gL)) decel = (gL - gF) * 0.004;
-  } else if (!d.revFcst && estIdx.length === 1 && estIdx[0] >= 2) {
-    var gP = rpGrowth(estIdx[0] - 1), gO = rpGrowth(estIdx[0]);
-    if (isNum(gP) && isNum(gO)) decel = (gO - gP) * 0.004;
-  }
-  var rq = d.revQ || [], yoy = [];
-  for (var qi = 4; qi < rq.length; qi++) {
-    if (isNum(rq[qi]) && isNum(rq[qi - 4]) && rq[qi - 4] > 0) yoy.push((rq[qi] / rq[qi - 4] - 1) * 100);
-  }
-  if (yoy.length >= 4) {
-    var l2 = (yoy[yoy.length - 1] + yoy[yoy.length - 2]) / 2;
-    var p2 = (yoy[yoy.length - 3] + yoy[yoy.length - 4]) / 2;
-    accelPts = Math.max(-20, Math.min(20, l2 - p2));
-  }
+  var gf = pjExitGrowthBase(d);
+  var decel = gf.decel, accelPts = gf.accelPts;
   var fcEps = (d.epsForecasts || []).filter(function (r) { return r && isNum(r.eps); }).map(function (r) {
     var m = String(r.fiscalEnd || '').match(/(\d{4})/);
     return { y: m ? parseInt(m[1], 10) : 0, eps: r.eps };
@@ -2173,8 +2184,14 @@ function pjComputeExitPe(d) {
   if (isNum(d.epsTTM)) pathEps.push(d.epsTTM);
   fcEps.forEach(function (e) { pathEps.push(e); });
   var stepG = [];
+  var maxEps = Math.max.apply(null, pathEps.filter(function (e) { return isNum(e) && e > 0; }).concat([0]));
   for (var si = 1; si < pathEps.length; si++) {
-    if (pathEps[si - 1] > 0 && pathEps[si] > 0) stepG.push((pathEps[si] / pathEps[si - 1] - 1) * 100);
+    /* Near-zero bases don't count (Justin's rule, 2026-12-06): a
+     * growth step that starts from EPS dust -- under 15% of the
+     * path's largest EPS -- is a rounding artifact, not a peak
+     * pace, so it never enters the slowdown math. NET's $0.05 ->
+     * $0.39 (+680%) was the case. */
+    if (pathEps[si - 1] > 0 && pathEps[si] > 0 && pathEps[si - 1] >= maxEps * 0.15) stepG.push((pathEps[si] / pathEps[si - 1] - 1) * 100);
   }
   if (stepG.length >= 2) {
     var gPeak = Math.max.apply(null, stepG);
@@ -2255,10 +2272,122 @@ function pjExitNote(res) {
       : 'recent-weighted avg ' + fmtNum(res.base, 1) + '\u00d7';
   return 'exit P/E = ' + fmtNum(res.mult, 1) + '\u00d7 \u2014 ' + baseTxt + ' \u00d7 growth ' + fmtNum(res.growth, 2) + ' \u00d7 margins ' + fmtNum(res.margin, 2) + (res.exitSlow && res.exitSlow < 1 ? ' \u00d7 growth slowing ' + fmtNum(res.exitSlow, 2) : '');
 }
+/* ---- The revenue model (Justin's direction, 2026-12-06): a
+ * company that isn't profitable yet can't be projected on EPS --
+ * the builder switches to revenue per share x an exit P/S, with
+ * the operating-margin outlook setting the margin factor. Engages
+ * whenever TTM EPS is not positive; profitable companies keep the
+ * EPS model untouched. */
+var pjMode = 'eps';
+function pjModeFor(d) {
+  return (d && isNum(d.epsTTM) && d.epsTTM > 0) ? 'eps' : 'rev';
+}
+/* Revenue/share points from the StockAnalysis revenue path:
+ * the last actual year is the base (the TTM stand-in), then the
+ * analyst estimate years. Shares = market cap / price. */
+function pjRevRows(d) {
+  if (!d || !isNum(d.marketCap) || !isNum(d.price) || d.price <= 0 || d.marketCap <= 0) return null;
+  var sh = d.marketCap / d.price;
+  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
+  if (rp.length < 3) return null;
+  var actuals = rp.filter(function (r) { return !r.est; });
+  var ests = rp.filter(function (r) { return r.est; });
+  if (!actuals.length || !ests.length) return null;
+  var lastA = actuals[actuals.length - 1];
+  var prevA = actuals.length > 1 ? actuals[actuals.length - 2] : null;
+  return {
+    base: +(lastA.rev / sh).toFixed(4),
+    ttmGrowth: (prevA && prevA.rev > 0) ? (lastA.rev / prevA.rev - 1) * 100 : null,
+    rows: ests.slice(0, 5).map(function (r) { return { label: r.label, eps: +(r.rev / sh).toFixed(4), extrapolated: false }; })
+  };
+}
+/* Margin factor for the exit P/S, from operating margins (Justin's
+ * ask, 2026-12-06): the level of the latest operating margin plus
+ * its trend, on the same 0.85-1.10 band as the P/E margin factor.
+ * A company already earning real operating margins -- or climbing
+ * toward them -- holds a richer sales multiple at the exit. */
+function pjPsMarginFactor(d) {
+  var ys = (d.yearly || []).filter(function (y) { return y && isNum(y.om); }).slice().sort(function (a, b) { return (a.year || 0) - (b.year || 0); });
+  if (!ys.length) return 1;
+  var omNow = ys[ys.length - 1].om;
+  var back = ys.length >= 3 ? ys[ys.length - 3] : ys[0];
+  var span = Math.max(1, (ys[ys.length - 1].year || 0) - (back.year || 0));
+  var trend = (omNow - back.om) / span;
+  var f = 1 + Math.max(-40, Math.min(40, omNow)) * 0.0015 + Math.max(-5, Math.min(5, trend)) * 0.01;
+  return Math.max(0.85, Math.min(1.10, f));
+}
+/* The exit P/S growth-slowing trim: the same curve as the exit
+ * P/E's, read off the revenue path -- revenue bases are real
+ * dollars, so no near-zero guard is needed here. */
+function pjRevSlowdown(d) {
+  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
+  if (rp.length < 3) return 1;
+  var g = [];
+  for (var i = 1; i < rp.length; i++) g.push((rp[i].rev / rp[i - 1].rev - 1) * 100);
+  if (g.length < 2) return 1;
+  var peak = Math.max.apply(null, g), last = g[g.length - 1];
+  if (peak > 20 && last < peak * 0.5) {
+    var ratio = Math.max(0, last / peak);
+    return ratio <= 0.1 ? 0.5 : 0.5 + (ratio - 0.1) * 1.25;
+  }
+  return 1;
+}
+/* Exit P/S = current P/S x growth factor x operating-margin
+ * factor x revenue-growth slowing trim. */
+function pjComputeExitPs(d) {
+  if (!d || !isNum(d.ps) || d.ps <= 0 || d.ps >= 1000) return null;
+  var gf = pjExitGrowthBase(d);
+  var growth = Math.max(0.65, Math.min(1.15, 1 + gf.decel + gf.accelPts * 0.0015));
+  var margin = pjPsMarginFactor(d);
+  var exitSlow = pjRevSlowdown(d);
+  var mult = d.ps * growth * margin * exitSlow;
+  if (!isNum(mult) || mult <= 0) return null;
+  return { mult: mult, base: d.ps, growth: growth, margin: margin, exitSlow: exitSlow, src: 'ps' };
+}
+function pjExitPsNote(res) {
+  return 'exit P/S = ' + fmtNum(res.mult, 1) + '\u00d7 \u2014 current P/S ' + fmtNum(res.base, 1) + '\u00d7 \u00d7 growth ' + fmtNum(res.growth, 2) + ' \u00d7 operating margins ' + fmtNum(res.margin, 2) + (res.exitSlow && res.exitSlow < 1 ? ' \u00d7 growth slowing ' + fmtNum(res.exitSlow, 2) : '');
+}
+/* Mode labels on the builder: EPS base / Exit P/E in EPS mode,
+ * Revenue/share base / Exit P/S in revenue mode. */
+var PJ_INFO_EPS = null, PJ_INFO_MULT = null;
+function pjSyncModeLabels() {
+  var rev = pjMode === 'rev';
+  var el = $('pj-eps-lab'); if (el) el.textContent = rev ? 'Revenue/share base $' : 'EPS base $';
+  var ml = $('pj-mult-lab'); if (ml) ml.textContent = rev ? 'Exit P/S' : 'Exit P/E';
+  var ie = document.querySelector('[data-info-text="pjeps"]');
+  var im = document.querySelector('[data-info-text="pjmult"]');
+  if (ie && ie.childNodes.length) {
+    if (!PJ_INFO_EPS) PJ_INFO_EPS = ie.childNodes[0].textContent;
+    ie.childNodes[0].textContent = rev ? 'Revenue per share \u2014 the sales a company makes for each share of stock. This box is last year\u2019s revenue per share, and the projection grows it year by year from the analysts\u2019 revenue estimates. It carries the projection when a company isn\u2019t profitable yet, so earnings can\u2019t. ' : PJ_INFO_EPS;
+  }
+  if (im && im.childNodes.length) {
+    if (!PJ_INFO_MULT) PJ_INFO_MULT = im.childNodes[0].textContent;
+    im.childNodes[0].textContent = rev ? 'P/S is the price investors pay for $1 of yearly sales (a P/S of 20 = $20 per $1 of revenue). This is the P/S you assume when the projection ends. It auto-fills from this stock\u2019s current P/S, adjusted for revenue growth, operating margins, and whether growth is slowing down. You can change it after the autofill: lower is more cautious, higher is more optimistic. ' : PJ_INFO_MULT;
+  }
+}
+
 /* Set the exit-P/E box from the v2 math, falling back to the plain
  * 5-yr average, then today's P/E, when history is too thin. Always
  * refreshes pjMultAuto / pjPeNote / pjExitDetail together. */
 function pjApplyAuto(d) {
+  if (pjMode === 'rev') {
+    var resPs = pjComputeExitPs(d);
+    if (resPs) {
+      $('pj-mult').value = Math.round(resPs.mult * 10) / 10;
+      pjMultAuto = $('pj-mult').value;
+      pjExitDetail = resPs;
+      pjPeNote = pjExitPsNote(resPs);
+      return true;
+    }
+    pjExitDetail = null;
+    if (isNum(d.ps) && d.ps > 0) {
+      $('pj-mult').value = Math.round(d.ps * 10) / 10;
+      pjMultAuto = $('pj-mult').value;
+      pjPeNote = 'exit P/S = current P/S ' + fmtNum(d.ps, 1) + '\u00d7';
+      return true;
+    }
+    return false;
+  }
   var res = pjComputeExitPe(d);
   if (res) {
     $('pj-mult').value = Math.round(res.mult * 10) / 10;
@@ -5503,6 +5632,7 @@ function pjSavedCagr(T, curPrice) {
  * the stock has no analyst EPS path or no usable exit multiple. */
 var WL_PROJ_YEARS = 4;
 function wlProjectCagr(d) {
+  if (pjModeFor(d) === 'rev') return wlProjectCagrRev(d);
   if (!d || !isNum(d.price) || d.price <= 0) return null;
   var base = isNum(d.epsTTM) ? d.epsTTM : (isNum(d.epsNextY) ? d.epsNextY :
     (d.epsForecasts && d.epsForecasts[0] ? d.epsForecasts[0].eps : null));
@@ -5521,8 +5651,9 @@ function wlProjectCagr(d) {
   // that window's range, floor at -99.
   var target = years + (rows[0].ttm ? 1 : 0);
   var gAll = pjGrowths(base, rows), series = [], prevEps = base;
+  var maxE = Math.max.apply(null, [base].concat(rows.map(function (r) { return r.eps; })).filter(function (e) { return isNum(e) && e > 0; }).concat([0]));
   rows.forEach(function (r, i) {
-    if (!r.ttm && !r.extrapolated && isNum(gAll[i]) && isNum(prevEps) && prevEps > 0 && isNum(r.eps) && r.eps > 0) series.push(gAll[i]);
+    if (!r.ttm && !r.extrapolated && isNum(gAll[i]) && isNum(prevEps) && prevEps > 0 && prevEps >= maxE * 0.15 && isNum(r.eps) && r.eps > 0) series.push(gAll[i]);
     if (isNum(r.eps)) prevEps = r.eps;
   });
   var added = 0, guard = 0;
@@ -5548,6 +5679,45 @@ function wlProjectCagr(d) {
   return cagr < -100 ? -100 : cagr;
 }
 
+/* Headless revenue-model CAGR: the watchlist/portfolio twin of
+ * the builder's revenue mode -- analyst revenue/share path
+ * extended to 4 years at the faded trend, times the auto exit
+ * P/S. Null when the revenue data can't carry it. */
+function wlProjectCagrRev(d) {
+  if (!d || !isNum(d.price) || d.price <= 0) return null;
+  var rr = pjRevRows(d);
+  if (!rr) return null;
+  var base = rr.base, years = WL_PROJ_YEARS;
+  var rows = [{ label: 'TTM', eps: base, growth: rr.ttmGrowth, ttm: true, extrapolated: false }].concat(rr.rows);
+  var target = years + 1;
+  var gAll = pjGrowths(base, rows), series = [], prevEps = base;
+  rows.forEach(function (r, i) {
+    if (!r.ttm && isNum(gAll[i]) && isNum(prevEps) && prevEps > 0 && isNum(r.eps) && r.eps > 0) series.push(gAll[i]);
+    if (isNum(r.eps)) prevEps = r.eps;
+  });
+  var added = 0, guard = 0;
+  while (rows.length < target && guard++ < 5) {
+    var prev = rows[rows.length - 1].eps;
+    var g = pjTrendGrowthAt(series, added);
+    if (!isNum(g)) g = series.length ? series[series.length - 1] : null;
+    if (!isNum(g) || !isNum(prev)) return null;
+    g = Math.max(g, -99);
+    added++;
+    rows.push({ label: 'Year ' + rows.length, eps: +(prev * (1 + g / 100)).toFixed(4), extrapolated: true });
+  }
+  var feps = pjCaseEps(base, rows.slice(0, target), 1);
+  if (!isNum(feps)) return null;
+  var res = pjComputeExitPs(d);
+  var mult = res ? res.mult : (isNum(d.ps) ? d.ps : null);
+  if (!isNum(mult)) return null;
+  var fp = feps * mult;
+  if (fp < 0) fp = 0;
+  var divF = isNum(d.divYield) && d.divYield > 0 ? Math.pow(1 + d.divYield / 100, years) : 1;
+  var tot = fp > 0 ? (fp / d.price) * divF : fp / d.price;
+  var cagr = fp > 0 ? (Math.pow(tot, 1 / years) - 1) * 100 : -100;
+  return cagr < -100 ? -100 : cagr;
+}
+
 function pjSaveCurrent() {
   var T = ($('pj-ticker').value || '').trim().toUpperCase();
   if (!T) { window.alert('Load a stock first -- a saved projection needs a ticker.'); return; }
@@ -5559,7 +5729,7 @@ function pjSaveCurrent() {
     savedAt: new Date().toISOString(),
     price: parseFloat($('pj-price').value), baseEps: pjBaseEps(),
     flatGrowth: pjFlatGrowth(), years: pjYearsWanted(),
-    mult: parseFloat($('pj-mult').value),
+    mult: parseFloat($('pj-mult').value), mode: pjMode,
     divYield: (T === pjDivYieldTicker && isNum(pjDivYield)) ? pjDivYield : null,
     curPe: (T === pjCurPeTicker && isNum(pjCurPe)) ? pjCurPe : null,
     path: JSON.parse(JSON.stringify(pjPath)), fromForecast: pjPathFromForecast
@@ -5589,6 +5759,8 @@ function pjRestore(T) {
   pjDivYieldTicker = T; pjDivYield = isNum(s.divYield) ? s.divYield : null;
   pjCurPeTicker = T; pjCurPe = (isNum(s.curPe) && s.curPe > 0) ? s.curPe : null;
   $('pj-ticker').value = T;
+  pjMode = s.mode === 'rev' ? 'rev' : 'eps';
+  pjSyncModeLabels();
   if (isNum(s.price)) $('pj-price').value = s.price;
   if (isNum(s.baseEps)) $('pj-eps').value = s.baseEps;
   if (isNum(s.flatGrowth)) $('pj-growth').value = s.flatGrowth;
@@ -5603,7 +5775,7 @@ function pjRestore(T) {
   var st = $('pj-status');
   pjStatusBits = null;
   st.className = 'status';
-  st.textContent = 'Showing your saved projection for ' + T + '. Price and EPS are as saved -- load the ticker again any time for live numbers.';
+  st.textContent = 'Showing your saved projection for ' + T + '. Price and ' + (s.mode === 'rev' ? 'revenue/share' : 'EPS') + ' are as saved -- load the ticker again any time for live numbers.';
 }
 function renderPjSaved() {
   var box = $('pj-saved');
@@ -5810,8 +5982,9 @@ function pjCaseEps(base, path, factor) {
  * years only -- extrapolated rows never feed the fit. */
 function pjTrendSeries() {
   var base = pjBaseEps(), gAll = pjGrowths(base, pjPath), series = [], prevEps = base;
+  var maxE = Math.max.apply(null, [base].concat(pjPath.map(function (r) { return r.eps; })).filter(function (e) { return isNum(e) && e > 0; }).concat([0]));
   pjPath.forEach(function (r, i) {
-    if (!r.ttm && !r.extrapolated && isNum(gAll[i]) && isNum(prevEps) && prevEps > 0 && isNum(r.eps) && r.eps > 0) series.push(gAll[i]);
+    if (!r.ttm && !r.extrapolated && isNum(gAll[i]) && isNum(prevEps) && prevEps > 0 && prevEps >= maxE * 0.15 && isNum(r.eps) && r.eps > 0) series.push(gAll[i]);
     if (isNum(r.eps)) prevEps = r.eps;
   });
   return series;
@@ -5874,7 +6047,7 @@ function renderPjPath() {
   for (var i = 0; i < n; i++) {
     var row = pjPath[i];
     html += '<div class="pj-yrow"><div class="pj-ylab">' + esc(row.label) + (row.extrapolated && isNum(row.eps) ? ' *' : '') + '</div>' +
-      '<label>EPS $<input data-pjeps="' + i + '" type="number" step="any" value="' + (isNum(row.eps) ? fmtNum(row.eps, 2) : '') + '"></label>' +
+      '<label>' + (pjMode === 'rev' ? 'Rev/sh $' : 'EPS $') + '<input data-pjeps="' + i + '" type="number" step="any" value="' + (isNum(row.eps) ? fmtNum(row.eps, 2) : '') + '"></label>' +
       '<label>Growth %<input data-pjg="' + i + '" type="number" step="any" value="' + (isNum(growths[i]) ? fmtNum(growths[i], 1) : '') + '"></label></div>';
   }
   box.innerHTML = html;
@@ -5910,6 +6083,18 @@ var pjPeNote = '', pjMultAuto = null;
 function fillProjection(d) {
   pjLoaded = d;
   if (isNum(d.price)) $('pj-price').value = d.price;
+  pjMode = pjModeFor(d);
+  var rr = pjMode === 'rev' ? pjRevRows(d) : null;
+  if (pjMode === 'rev' && !rr) pjMode = 'eps';
+  pjSyncModeLabels();
+  if (rr) {
+    $('pj-eps').value = rr.base;
+    if (isNum(rr.ttmGrowth)) $('pj-growth').value = Math.max(-20, Math.min(60, Math.round(rr.ttmGrowth)));
+    pjPeNote = '';
+    pjExitDetail = null;
+    pjPathFromForecast = true;
+    pjPath = [{ label: 'TTM', eps: rr.base, growth: rr.ttmGrowth, ttm: true, extrapolated: false }].concat(rr.rows);
+  } else {
   var base = isNum(d.epsTTM) ? d.epsTTM : (isNum(d.epsNextY) ? d.epsNextY :
     (d.epsForecasts && d.epsForecasts[0] ? d.epsForecasts[0].eps : null));
   if (isNum(base)) $('pj-eps').value = base;
@@ -5933,6 +6118,7 @@ function fillProjection(d) {
     }));
   } else {
     pjSynthPath(ttmRow);
+  }
   }
   renderPjPath();
   // Exit P/E (Justin's trend-and-factors rule, locked 2026-11-10):
@@ -6047,7 +6233,7 @@ function runProjection() {
   pjRefreshAutoMult();
   var mult = parseFloat($('pj-mult').value);
   if (!isNum(price) || !isNum(base) || !isNum(mult)) {
-    out.innerHTML = '<div class="alert warn">Fill in price, EPS base and exit P/E to build the projection.</div>'; return;
+    out.innerHTML = '<div class="alert warn">Fill in price, ' + (pjMode === 'rev' ? 'revenue/share base and exit P/S' : 'EPS base and exit P/E') + ' to build the projection.</div>'; return;
   }
   renderPjPath();
   var path = pjPath.slice(0, years + pjTtmOffset());
@@ -6058,7 +6244,7 @@ function runProjection() {
    * market already prices the stock cheaper than the bear scenario
    * assumes. Only for the ticker whose P/E was captured at load. */
   var bearMult = mult * 0.8, bearPeUsed = false;
-  if (pjT && pjT === pjCurPeTicker && isNum(pjCurPe) && pjCurPe > 0 && pjCurPe < bearMult) { bearMult = pjCurPe; bearPeUsed = true; }
+  if (pjMode === 'eps' && pjT && pjT === pjCurPeTicker && isNum(pjCurPe) && pjCurPe > 0 && pjCurPe < bearMult) { bearMult = pjCurPe; bearPeUsed = true; }
   var scen = [
     { name: 'Bear', f: 0.8, m: bearMult },
     { name: 'Base', f: 1, m: mult },
@@ -6085,7 +6271,7 @@ function runProjection() {
     rows += '<tr><td><strong>' + s.name + '</strong></td><td>' + eTxt + '</td><td>' + mTxt + '</td>' +
       '<td class="num"><strong>' + pTxt + '</strong></td><td class="num ' + (ret >= 0 ? 'up' : 'down') + '">' + rTxt + '</td><td class="num">' + cTxt + '</td></tr>';
   });
-  var html = '<table class="' + pjScenClass(maxLen) + '"><tr><th>Case</th><th>EPS in ' + years + 'y</th><th>Exit P/E</th><th class="num">Implied price</th><th class="num">Return</th><th class="num">CAGR</th></tr>' + rows;
+  var html = '<table class="' + pjScenClass(maxLen) + '"><tr><th>Case</th><th>' + (pjMode === 'rev' ? 'Rev/sh in ' : 'EPS in ') + years + 'y</th><th>Exit ' + (pjMode === 'rev' ? 'P/S' : 'P/E') + '</th><th class="num">Implied price</th><th class="num">Return</th><th class="num">CAGR</th></tr>' + rows;
   var curT = ($('pj-ticker').value || '').trim().toUpperCase();
   var savedPj = curT ? getProjections()[curT] : null;
   html += '</table>';
@@ -6118,9 +6304,11 @@ function runProjection() {
   html += '<div class="pj-math-wrap"><button type="button" class="pj-math-toggle" data-pjmath aria-expanded="false">Show math <span class="pj-math-chev">\u25be</span></button>' +
     '<div class="pj-math">' +
     '<p><strong>Growth:</strong> each year\u2019s growth is scaled \u2014 Bear \u00d7 0.8, Base as entered, Bull \u00d7 1.2.' + exLine + '</p>' +
-    '<p><strong>Exit P/E:</strong> your ' + fmtNum(mult, 1) + '\u00d7, scaled \u2014 Bear ' + fmtNum(bearMult, 1) + '\u00d7' + (bearPeUsed ? ' (today\u2019s P/E \u2014 lower than the scaled ' + fmtNum(mult * 0.8, 1) + '\u00d7, so the bear case uses it)' : ' (\u00d7 0.8)') + ' \u00b7 Bull ' + fmtNum(mult * 1.2, 1) + '\u00d7 (\u00d7 1.2).</p>' +
-    (pjExitDetail && String($('pj-mult').value) === String(pjMultAuto) ? '<p><strong>Where the auto exit P/E came from:</strong> recent-weighted average P/E ' + fmtNum(pjExitDetail.base, 1) + '\u00d7 \u00d7 growth factor ' + fmtNum(pjExitDetail.growth, 2) + ' \u00d7 margin factor ' + fmtNum(pjExitDetail.margin, 2) + ' = ' + fmtNum(pjExitDetail.mult, 1) + '\u00d7. Recent years count most; a year whose earnings fell counts at the stock\u2019s healthy-years median P/E, not its spiked one. The growth factor fades the multiple when forecast revenue growth is slowing; the margin factor trims it when expected margins sit at their peak.</p>' : '') +
-    '<p><strong>Implied price</strong> = final-year EPS \u00d7 that case\u2019s exit P/E.</p>' +
+    '<p><strong>Exit ' + (pjMode === 'rev' ? 'P/S' : 'P/E') + ':</strong> your ' + fmtNum(mult, 1) + '\u00d7, scaled \u2014 Bear ' + fmtNum(bearMult, 1) + '\u00d7' + (bearPeUsed ? ' (today\u2019s P/E \u2014 lower than the scaled ' + fmtNum(mult * 0.8, 1) + '\u00d7, so the bear case uses it)' : ' (\u00d7 0.8)') + ' \u00b7 Bull ' + fmtNum(mult * 1.2, 1) + '\u00d7 (\u00d7 1.2).</p>' +
+    (pjExitDetail && String($('pj-mult').value) === String(pjMultAuto) ? (pjExitDetail.src === 'ps'
+      ? '<p><strong>Where the auto exit P/S came from:</strong> current P/S ' + fmtNum(pjExitDetail.base, 1) + '\u00d7 \u00d7 growth factor ' + fmtNum(pjExitDetail.growth, 2) + ' \u00d7 operating-margin factor ' + fmtNum(pjExitDetail.margin, 2) + (pjExitDetail.exitSlow && pjExitDetail.exitSlow < 1 ? ' \u00d7 growth slowing ' + fmtNum(pjExitDetail.exitSlow, 2) : '') + ' = ' + fmtNum(pjExitDetail.mult, 1) + '\u00d7. The growth factor fades the multiple when forecast revenue growth is slowing; the margin factor rewards operating margins that are high or climbing toward positive.</p>'
+      : '<p><strong>Where the auto exit P/E came from:</strong> recent-weighted average P/E ' + fmtNum(pjExitDetail.base, 1) + '\u00d7 \u00d7 growth factor ' + fmtNum(pjExitDetail.growth, 2) + ' \u00d7 margin factor ' + fmtNum(pjExitDetail.margin, 2) + ' = ' + fmtNum(pjExitDetail.mult, 1) + '\u00d7. Recent years count most; a year whose earnings fell counts at the stock\u2019s healthy-years median P/E, not its spiked one. The growth factor fades the multiple when forecast revenue growth is slowing; the margin factor trims it when expected margins sit at their peak.</p>') : '') +
+    '<p><strong>Implied price</strong> = final-year ' + (pjMode === 'rev' ? 'revenue/share \u00d7 that case\u2019s exit P/S' : 'EPS \u00d7 that case\u2019s exit P/E') + '.</p>' +
     '</div></div>';
   if (divY > 0) html += '<p class="fineprint">Return and CAGR include dividends at the current ' + fmtNum(divY, 2) + '% yield, reinvested.</p>';
   html += '<div class="pj-save-row"><button class="btn-gold" id="pj-save" type="button">' + (savedPj ? 'Update saved projection' : 'Save projection') + '</button>' +
