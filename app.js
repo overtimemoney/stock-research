@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206203116';
+var APP_BUILD = 'stock-research-20261206205311';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -10279,14 +10279,18 @@ async function scanBootstrapFromHosted() {
  * Anything missing or stale leaves the on-device scan untouched. */
 var scanSharedBusy = false;
 var scanSharedAt = 0; // last adoption attempt, this session
-async function scanFetchShared(ixKey) {
+async function scanFetchShared(ixKey, maxAgeMs) {
   try {
     var resp = await fetch(SCAN_SHARED_URL + '?ix=' + ixKey + '&cb=' + Date.now(),
       { cache: 'no-store', signal: AbortSignal.timeout(9000) });
     if (!resp.ok) return null;
     var p = await resp.json();
     if (!p || !p.asOf || !p.recs || !Array.isArray(p.top)) return null;
-    if (Date.now() - Date.parse(p.asOf) > 48 * 3600 * 1000) return null; // stale
+    /* Adoption's window is 48h: never adopt a pass as today's once
+     * it is older than that. Callers that legitimately show the
+     * last completed scan under its own date (the onboarding proof
+     * screen on a weekend) pass a wider window explicitly. */
+    if (Date.now() - Date.parse(p.asOf) > (maxAgeMs || 48 * 3600 * 1000)) return null; // stale
     var n = Object.keys(p.recs).length;
     if (n < (ixKey === 'tot' ? 4000 : ixKey === 'rut' ? 500 : 100)) return null;
     return p;
@@ -18147,13 +18151,17 @@ if (typeof document !== 'undefined' && document.getElementById) {
   /* ---- Proof (Partain step 4) ----------------------------------
    * Proof-of-work instead of testimonials: the day's real #1 scan
    * pick, its score, a one-line reason built from its own scan
-   * record, and how many stocks the scan covered — all read from
-   * the same state the Watchlist scan card renders, never
-   * invented. The testimonial slot below renders ONLY when a real
-   * testimonial is placed in the TESTIMONIAL constant above. */
+   * record, and how many stocks the scan covered — read from the
+   * same state the Watchlist scan card renders, or, when a fresh
+   * browser has no local scan state yet, fetched from the same
+   * shared scan the card adopts (fetchProofShared below); never
+   * invented either way. The shown scan is labeled with its real
+   * day (proofDay). The testimonial slot below renders ONLY when
+   * a real testimonial is placed in the TESTIMONIAL constant
+   * above. */
   function proofData() {
     var ORDER = ['tot', 'spx', 'rut'];
-    var best = null, bestIx = null, covered = 0;
+    var best = null, bestIx = null, covered = 0, dayIso = null;
     function takeBest(results) {
       for (var i = 0; i < ORDER.length; i++) {
         var rows = results[ORDER[i]] || [];
@@ -18169,6 +18177,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
       var snap = scanGetChecked();
       if (snap && snap.results) {
         takeBest(snap.results);
+        if (best && snap.date) dayIso = snap.date;
         if (snap.scored) covered = takeCovered(snap.scored);
       }
     } catch (e) {}
@@ -18176,7 +18185,16 @@ if (typeof document !== 'undefined' && document.getElementById) {
       try {
         var s = getScan();
         if (s) {
-          if (!best && s.results) takeBest(s.results);
+          if (!best && s.results) {
+            takeBest(s.results);
+            if (best) {
+              /* The day the shown lists belong to: the shared
+               * pass's own timestamp when they were adopted,
+               * otherwise the scan state's day key. */
+              if (s.sharedAsOf && !isNaN(Date.parse(s.sharedAsOf))) dayIso = pfKeyToISO(pfDkey(new Date(s.sharedAsOf)));
+              else if (s.date) dayIso = s.date;
+            }
+          }
           if (!covered && s.idx) {
             var n2 = 0;
             SCAN_IDXS.forEach(function (ix) {
@@ -18189,7 +18207,9 @@ if (typeof document !== 'undefined' && document.getElementById) {
       } catch (e) {}
     }
     if (!best) {
-      /* Last resort: the rendered scan card's first row. */
+      /* Last resort: the rendered scan card's first row. Its date
+       * is not recoverable here, so dayIso stays null and the
+       * screen keeps its plain "today" wording for this path. */
       try {
         var row = document.querySelector('#scan-card .scan-row');
         if (row) {
@@ -18203,13 +18223,62 @@ if (typeof document !== 'undefined' && document.getElementById) {
         }
       } catch (e) {}
     }
-    return { pick: best, fromTot: bestIx === 'tot', covered: covered };
+    return { pick: best, fromTot: bestIx === 'tot', covered: covered, dayIso: dayIso };
   }
 
-  function proofReason(p, fromTot) {
+  /* Date honesty for the proof screen (2026-12-06): the scan
+   * being shown is the last COMPLETED one, which on weekends and
+   * holidays is an earlier day's. When its day is not today, the
+   * copy names that day instead of claiming "today" — poss is
+   * the possessive used everywhere the old copy said "today's"
+   * ("Friday's"), when is the count line's tail ("on Friday"). */
+  function proofDay(dayIso) {
+    if (!dayIso || dayIso === scanTodayKey()) {
+      return { today: true, poss: 'today\u2019s', when: 'today' };
+    }
+    var wd = new Date(dayIso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+    return { today: false, poss: wd + '\u2019s', when: 'on ' + wd };
+  }
+
+  /* The proof screen's fetch path (2026-12-06): proofData reads
+   * only local state, which a fresh browser does not have yet —
+   * the shared scan exists on the Worker long before the app's
+   * own adoption writes it locally, so the screen went blank
+   * ("still running") in exactly the first-run moment it exists
+   * for. Fetch the same shared payloads the scan card adopts
+   * (scanFetchShared), with a window wide enough for a weekend:
+   * Friday's pass is the latest scan until the next trading day,
+   * and it renders under Friday's name via proofDay. The pick is
+   * never invented — a payload with no usable top list, or a
+   * failed fetch, resolves null and the caller shows the honest
+   * couldn't-load fallback. */
+  function fetchProofShared() {
+    var MAXAGE = 6 * 24 * 3600 * 1000;
+    var ORDER = ['tot', 'spx', 'rut'];
+    return Promise.all(ORDER.map(function (k) { return scanFetchShared(k, MAXAGE); }))
+      .then(function (ps) {
+        var best = null, bestIx = null, bestDay = null, covered = 0;
+        ORDER.forEach(function (k, i) {
+          var p = ps[i];
+          if (!p) return;
+          Object.keys(p.recs).forEach(function () { covered++; });
+          if (!best && p.top.length) {
+            best = p.top[0];
+            bestIx = k;
+            bestDay = pfKeyToISO(pfDkey(new Date(p.asOf)));
+          }
+        });
+        if (!best) return null;
+        return { pick: best, fromTot: bestIx === 'tot', covered: covered, dayIso: bestDay };
+      })
+      .catch(function () { return null; });
+  }
+
+  function proofReason(p, fromTot, day) {
+    var poss = (day || proofDay(null)).poss;
     var r = fromTot
-      ? 'The top score in today\u2019s scan \u2014 Value and Safety, with the math shown.'
-      : 'The top score in its index in today\u2019s scan \u2014 Value and Safety, with the math shown.';
+      ? 'The top score in ' + poss + ' scan \u2014 Value and Safety, with the math shown.'
+      : 'The top score in its index in ' + poss + ' scan \u2014 Value and Safety, with the math shown.';
     if (p && isNum(p.cagr)) {
       r += ' Projected growth ' + (p.cagr >= 0 ? '+' : '') + Math.round(p.cagr) + '%/yr.';
     }
@@ -18221,46 +18290,70 @@ if (typeof document !== 'undefined' && document.getElementById) {
    * Cal 1 goal: the SAME real pick, its score and its reason
    * untouched, framed for why this user came. No goal on file ->
    * no line, and the screen keeps its generic headline framing. */
-  function proofFrame() {
+  function proofFrame(day) {
     var g = readGoal();
     if (!g || !g.goal) return '';
+    var poss = (day || proofDay(null)).poss;
     var F = {
-      'grow': 'You came to grow your savings \u2014 so start with the strongest scores: this is the highest-scored stock in today\u2019s scan.',
-      'stop-guessing': 'No tips, no guessing \u2014 this is the stock today\u2019s scan scored highest on the numbers alone.',
-      'check-own': 'This is the check you\u2019ll run on your own stocks \u2014 today\u2019s scan put this one on top.',
-      'learn': 'Watch a score happen for real \u2014 this is the highest-scored stock from today\u2019s scan, with the math shown.'
+      'grow': 'You came to grow your savings \u2014 so start with the strongest scores: this is the highest-scored stock in ' + poss + ' scan.',
+      'stop-guessing': 'No tips, no guessing \u2014 this is the stock ' + poss + ' scan scored highest on the numbers alone.',
+      'check-own': 'This is the check you\u2019ll run on your own stocks \u2014 ' + poss + ' scan put this one on top.',
+      'learn': 'Watch a score happen for real \u2014 this is the highest-scored stock from ' + poss + ' scan, with the math shown.'
     };
     return F[g.goal] || '';
+  }
+
+  function proofTestimonialHtml() {
+    if (TESTIMONIAL && TESTIMONIAL.quote && TESTIMONIAL.name) {
+      return '<figure class="fr-testimonial"><blockquote>\u201c' + esc(TESTIMONIAL.quote) + '\u201d</blockquote>' +
+        '<figcaption>' + esc(TESTIMONIAL.name) + (TESTIMONIAL.detail ? ' \u2014 ' + esc(TESTIMONIAL.detail) : '') + '</figcaption></figure>';
+    }
+    return '';
+  }
+
+  function paintProof(inner) {
+    body.innerHTML = '<div class="fr-kicker">Proof, not promises</div>' + inner +
+      proofTestimonialHtml() +
+      '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-proof-next">Continue</button></div>';
+    overlay.hidden = false;
+    holdScroll();
+    var nx = document.getElementById('fr-proof-next');
+    if (nx) nx.addEventListener('click', function () { showCommitment(); });
+  }
+
+  function renderProof(d) {
+    var p = d.pick;
+    var day = proofDay(d.dayIso);
+    var h = '<h2 class="fr-h">Scored from ' + day.poss + ' real scan</h2>';
+    var frame = proofFrame(day);
+    if (frame) h += '<p class="fr-proof-frame">' + esc(frame) + '</p>';
+    h += '<div class="fr-proof-pick"><div class="fr-proof-t">' + esc(p.t) + '</div>' +
+      (p.name ? '<div class="fr-proof-n">' + esc(p.name) + '</div>' : '') +
+      '<div class="fr-proof-score"' + (isNum(p.score) ? scanScoreStyle(p.score) : '') + '>' +
+      (isNum(p.score) ? p.score : '\u2014') + '</div></div>' +
+      '<p class="fr-proof-reason">' + esc(proofReason(p, d.fromTot, day)) + '</p>' +
+      (d.covered ? '<p class="fr-proof-count">From a scan of ' + d.covered.toLocaleString('en-US') + ' stocks ' + day.when + '</p>' : '');
+    paintProof(h);
   }
 
   function showProof() {
     writeState({ stage: 'proof', ts: Date.now() });
     var d = proofData();
-    var h = '<div class="fr-kicker">Proof, not promises</div>' +
-      '<h2 class="fr-h">Scored from today\u2019s real scan</h2>';
-    if (d.pick) {
-      var p = d.pick;
-      var frame = proofFrame();
-      if (frame) h += '<p class="fr-proof-frame">' + esc(frame) + '</p>';
-      h += '<div class="fr-proof-pick"><div class="fr-proof-t">' + esc(p.t) + '</div>' +
-        (p.name ? '<div class="fr-proof-n">' + esc(p.name) + '</div>' : '') +
-        '<div class="fr-proof-score"' + (isNum(p.score) ? scanScoreStyle(p.score) : '') + '>' +
-        (isNum(p.score) ? p.score : '\u2014') + '</div></div>' +
-        '<p class="fr-proof-reason">' + esc(proofReason(p, d.fromTot)) + '</p>' +
-        (d.covered ? '<p class="fr-proof-count">From a scan of ' + d.covered.toLocaleString('en-US') + ' stocks today</p>' : '');
-    } else {
-      h += '<p class="fr-sub">Today\u2019s scan is still running \u2014 your Top 10 will be waiting on your Watchlist.</p>';
-    }
-    if (TESTIMONIAL && TESTIMONIAL.quote && TESTIMONIAL.name) {
-      h += '<figure class="fr-testimonial"><blockquote>\u201c' + esc(TESTIMONIAL.quote) + '\u201d</blockquote>' +
-        '<figcaption>' + esc(TESTIMONIAL.name) + (TESTIMONIAL.detail ? ' \u2014 ' + esc(TESTIMONIAL.detail) : '') + '</figcaption></figure>';
-    }
-    h += '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" id="fr-proof-next">Continue</button></div>';
-    body.innerHTML = h;
-    overlay.hidden = false;
-    holdScroll();
-    var nx = document.getElementById('fr-proof-next');
-    if (nx) nx.addEventListener('click', function () { showCommitment(); });
+    if (d.pick) { renderProof(d); return; }
+    /* No local scan state yet (the fresh-browser case): fetch
+     * the shared scan instead of declaring it "still running".
+     * The loading line carries an id — if the user has already
+     * continued past this screen when the fetch lands, the id is
+     * gone from the DOM and the late render is dropped. Only a
+     * genuinely failed fetch earns the fallback, and its copy
+     * says the scan couldn't be loaded, never that one is
+     * running. */
+    paintProof('<p class="fr-sub" id="fr-proof-loading">Loading the latest scan\u2026</p>');
+    fetchProofShared().then(function (fd) {
+      if (!document.getElementById('fr-proof-loading')) return;
+      if (fd && fd.pick) { renderProof(fd); return; }
+      paintProof('<p class="fr-sub">The latest scan couldn\u2019t be loaded \u2014 your Top 10 will be waiting on your Watchlist.</p>');
+    });
   }
 
   /* ---- Commitment (Partain step 3) ------------------------------
