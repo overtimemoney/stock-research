@@ -2,7 +2,7 @@
  * like a native app. Live data requests (cross-origin) always go to
  * the network; only same-origin shell files are cached.
  * Bump CACHE when shipping changes so clients fetch the new version. */
-var CACHE = 'stock-research-20261206172347';
+var CACHE = 'stock-research-20261206173038';
 var FILES = [
   './',
   './index.html',
@@ -68,6 +68,12 @@ self.addEventListener('fetch', function (e) {
   // copy (or worse, a cached error from a deploy-propagation race)
   // silently defeats the app's cold-start rescue.
   if (url.pathname.slice(-14) === 'scan-data.json') {
+    e.respondWith(fetch(e.request));
+    return;
+  }
+  // The fresh-start test page must always run its current code:
+  // never serve it from cache.
+  if (url.pathname.slice(-10) === 'fresh.html') {
     e.respondWith(fetch(e.request));
     return;
   }

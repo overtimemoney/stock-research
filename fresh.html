@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mispriced — fresh start (test)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; }
+  body { color: #f0b93e; font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+</style>
+<script>
+/* Fresh-start test utility — NOT linked from the app UI.
+ * Wipes THIS browser context's first-run state and auth session for
+ * the app origin, then bounces to the app root so onboarding replays
+ * from the welcome screen as a pretend new user.
+ * Synced-data keys (watchlist / portfolio / journal / projections)
+ * are deliberately NOT touched. */
+(function () {
+  var FIRST_RUN_KEYS = [
+    'sr_onboard_v1',      /* master "onboarding done" flag */
+    'sr_firstrun_v1',     /* persisted first-run flow state, incl. the {stage:'account'} gate resume */
+    'sr_goal_v1',         /* calibration answers (Cal 1 / Cal 2) */
+    'sr_tour_v1',         /* spotlight tour seen state */
+    'sr_start_v1',        /* post-onboarding landing choice */
+    'sr_entries_v1',      /* post-onboarding open counter (drives first-open behavior) */
+    'sr_installprompt_v1',
+    'sr_acctprompt_v1',
+    'sr_trial_v1'         /* trial-gate local state */
+  ];
+  try {
+    FIRST_RUN_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+    /* Sign-out for this context: the Supabase session lives in
+     * localStorage as sb-<ref>-auth-token (plus PKCE verifier keys).
+     * Removing every sb-* key is the app's own pattern for wiping a
+     * local identity (see deleteAccount in app.js); no SDK load and
+     * nothing is revoked server-side. */
+    Object.keys(localStorage).filter(function (k) { return k.indexOf('sb-') === 0; })
+      .forEach(function (k) { localStorage.removeItem(k); });
+    /* The cached Pro entitlement belonged to the signed-out
+     * identity; a pretend new user has none. (The app's own
+     * identity wipe removes this key too.) */
+    localStorage.removeItem('sr_pro_v1');
+  } catch (e) {}
+  window.location.replace('./');
+})();
+</script>
+</head>
+<body>Starting fresh&hellip;</body>
+</html>
