@@ -935,6 +935,28 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .fil-sum-h { display: flex; align-items: center; gap: 8px; }
 .fil-sum-h .fil-listen, .fil-sum-h .tx-listen, .fil-sum-h .brief-listen { margin-left: auto; flex: none; }
 .brief-sum.collapsed .brief-p { display: none; }
+/* Mini player (2026-12-06): the briefing's Spotify-style bar --
+ * artwork, title, pause, and a progress line on the bar's bottom
+ * edge, floating above the tab bar while the AI voice plays. */
+#mp-bar { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 31; display: flex; align-items: center; gap: 10px; background: var(--elev); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 10px 11px; box-shadow: 0 8px 28px rgba(0,0,0,.45); overflow: hidden; }
+#mp-bar[hidden] { display: none; }
+.mp-art { position: relative; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: #fff; flex: none; }
+.mp-meta { flex: 1; min-width: 0; }
+.mp-title { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-sub { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mp-toggle, #mp-close { background: none; border: none; color: var(--ink); padding: 6px; cursor: pointer; flex: none; display: flex; }
+#mp-close { color: var(--muted); }
+.mp-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); }
+#mp-prog-fill { height: 100%; width: 0%; background: var(--accent-text); transition: width .25s linear; }
+/* The playing card's equalizer: three gold bars dancing next to
+ * the briefing title while its audio is live. */
+.brief-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-left: 8px; }
+.brief-eq[hidden] { display: none; }
+.brief-eq span { width: 3px; height: 4px; background: var(--accent-text); border-radius: 1px; animation: brief-eq-b .9s ease-in-out infinite; }
+.brief-eq span:nth-child(2) { animation-delay: .3s; }
+.brief-eq span:nth-child(3) { animation-delay: .6s; }
+@keyframes brief-eq-b { 0%, 100% { height: 4px; } 50% { height: 12px; } }
+
 .fil-sum-meta { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; }
 #tx-sheet { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: dlg-in .25s var(--ease-drawer); }
 /* Back-to-top triangle in the transcript reader: a gold up-triangle

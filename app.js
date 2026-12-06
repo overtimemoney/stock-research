@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206174941';
+var APP_BUILD = 'stock-research-20261206175752';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12083,6 +12083,7 @@ function srSpeakPickVoice() {
 }
 function srSpeakStart(owner, text, onReset) {
   if (!('speechSynthesis' in window) || !text) return false;
+  if (typeof mpStop === 'function' && mpState.mode !== 'idle') mpStop(true);
   srSpeakStop();
   var sess = { owner: owner, onReset: onReset, parts: srSpeakChunks(text), idx: 0, utterances: [], voice: srSpeakPickVoice() };
   srSpeakSess = sess;
@@ -12304,9 +12305,9 @@ function briefLockHtml() {
     '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
 }
 function briefHtml(j) {
-  var listen = ('speechSynthesis' in window) ? '<button type="button" class="btn-ghost brief-listen">Listen</button>' : '';
+  var listen = '<button type="button" class="btn-ghost brief-listen">Listen</button>';
   var hide = '<button type="button" class="btn-ghost brief-hide" aria-expanded="false">Show</button>';
-  return '<div class="tx-sum brief-sum collapsed"><div class="tx-sum-h fil-sum-h"><span>Company briefing</span>' + listen + hide + '</div>' +
+  return '<div class="tx-sum brief-sum collapsed"><div class="tx-sum-h fil-sum-h"><span>Company briefing</span><span class="brief-eq" hidden><span></span><span></span><span></span></span>' + listen + hide + '</div>' +
     (j.paras || []).map(function (p) { return '<p class="brief-p">' + esc(p) + '</p>'; }).join('') + '</div>';
 }
 function briefFactsText(d) {
@@ -12392,21 +12393,164 @@ function briefResetSpeakUi() {
   if (b) b.textContent = 'Listen';
 }
 function briefStopSpeak() {
+  if (mpState.mode !== 'idle') { mpStop(true); return; }
   if (srSpeakSess && srSpeakSess.owner === 'brief') { srSpeakStop(); return; }
   briefResetSpeakUi();
 }
 function briefSpeakToggle() {
-  if (!('speechSynthesis' in window)) return;
+  if (mpState.mode === 'loading') return;
+  if (mpState.mode === 'playing' || mpState.mode === 'paused') {
+    if (mpState.T === briefSession.T) { mpToggle(); return; }
+    mpStop(true);
+  }
   if (briefSpeechOn) { briefStopSpeak(); return; }
   if (!briefSession.speech) return;
-  if (srSpeakStart('brief', briefSession.speech, briefResetSpeakUi)) {
+  mpStartBrief();
+}
+
+/* The briefing's AI voice + Spotify-style mini player (Justin's
+ * build, 2026-12-06, from his Spotify screenshot). The Worker
+ * speaks the briefing once with a real voice (Deepgram Aura on the
+ * free Workers AI allowance -- $0) and caches the MP3; this player
+ * streams it as plain media, so iOS plays it with the ringer OFF,
+ * which the phone speech engine never could. The audio URL carries
+ * a hash of the exact speech text (same FNV-1a the Worker uses),
+ * so the voice always matches the words on screen. First listen on
+ * a fresh briefing generates the audio on demand; if that fails
+ * for any reason, Listen falls back to the phone voice -- it never
+ * dead-ends. */
+var BRIEF_AUDIO_BASE = 'https://api.mispricedstocks.app/briefing-audio';
+var mpState = { el: null, T: null, mode: 'idle', genTried: false };
+
+function briefTextHashClient(text) {
+  var t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 4000);
+  var h = 0x811c9dc5;
+  for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function mpEl() {
+  if (!mpState.el) {
+    var el = new Audio();
+    el.preload = 'auto';
+    el.addEventListener('timeupdate', mpPaintProgress);
+    el.addEventListener('playing', function () {
+      if (mpState.mode === 'loading') { mpState.mode = 'playing'; mpSyncUi(); }
+    });
+    el.addEventListener('pause', function () {
+      if (mpState.mode === 'playing' && mpState.el && !mpState.el.ended) { mpState.mode = 'paused'; mpSyncUi(); }
+    });
+    el.addEventListener('ended', function () { mpStop(true); });
+    el.addEventListener('error', function () { mpOnAudioError(); });
+    mpState.el = el;
+  }
+  return mpState.el;
+}
+function mpPaintProgress() {
+  var el = mpState.el, f = $('mp-prog-fill');
+  if (el && f && el.duration > 0) f.style.width = (el.currentTime / el.duration * 100) + '%';
+}
+function mpSyncUi() {
+  var bar = $('mp-bar');
+  if (!bar) return;
+  var active = mpState.mode === 'playing' || mpState.mode === 'paused' || mpState.mode === 'loading';
+  bar.hidden = !active;
+  var ico = $('mp-toggle-ico');
+  if (ico) ico.innerHTML = mpState.mode === 'playing'
+    ? '<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/>'
+    : '<path d="M8 5v14l11-7z"/>';
+  var tg = $('mp-toggle');
+  if (tg) tg.setAttribute('aria-label', mpState.mode === 'playing' ? 'Pause playback' : 'Resume playback');
+  var b = document.querySelector('.brief-listen');
+  if (b && briefSession.T === mpState.T) {
+    b.textContent = mpState.mode === 'playing' ? 'Pause' : (mpState.mode === 'paused' ? 'Resume' : 'Listen');
+  }
+  var eq = document.querySelector('.brief-eq');
+  if (eq) eq.hidden = !(mpState.mode === 'playing' && briefSession.T === mpState.T);
+}
+function mpStop(finished) {
+  var el = mpState.el;
+  if (el) {
+    try { el.pause(); } catch (e) {}
+    try { el.currentTime = 0; } catch (e) {}
+  }
+  mpState.mode = 'idle';
+  mpState.T = null;
+  mpState.genTried = false;
+  var f = $('mp-prog-fill');
+  if (f) f.style.width = '0%';
+  mpSyncUi();
+  briefResetSpeakUi();
+}
+function mpToggle() {
+  var el = mpEl();
+  if (mpState.mode === 'playing') { el.pause(); mpState.mode = 'paused'; }
+  else if (mpState.mode === 'paused') { var p = el.play(); if (p && p.catch) p.catch(function () {}); mpState.mode = 'playing'; }
+  mpSyncUi();
+}
+function mpFallbackSpeak() {
+  var T = mpState.T;
+  mpStop(true);
+  if (briefSession.T === T && briefSession.speech &&
+      srSpeakStart('brief', briefSession.speech, briefResetSpeakUi)) {
     briefSpeechOn = true;
     var b = document.querySelector('.brief-listen');
     if (b) b.textContent = 'Stop';
   }
 }
+async function mpGenerate() {
+  var T = mpState.T, text = briefSession.speech;
+  try {
+    var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+    var r = await fetch(BRIEF_AUDIO_BASE, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
+      body: JSON.stringify({ ticker: T, u: uid, text: text })
+    });
+    var j = await r.json();
+    if (!j || !j.ok || mpState.T !== T) { if (mpState.T === T) mpFallbackSpeak(); return; }
+    var el = mpEl();
+    el.src = BRIEF_AUDIO_BASE + '/' + T + '/' + briefTextHashClient(text) + '?g=1';
+    el.load();
+    var p = el.play();
+    if (p && p.catch) p.catch(function () { /* the bar stays up in Resume state */ });
+  } catch (e) {
+    if (mpState.T === T) mpFallbackSpeak();
+  }
+}
+function mpOnAudioError() {
+  if (mpState.mode !== 'loading') return;
+  if (!mpState.genTried) { mpState.genTried = true; mpGenerate(); return; }
+  mpFallbackSpeak();
+}
+function mpStartBrief() {
+  var T = briefSession.T, text = briefSession.speech;
+  if (!T || !text) return;
+  if (srSpeakSess && srSpeakSess.owner === 'brief') srSpeakStop();
+  briefSpeechOn = false;
+  var el = mpEl();
+  mpState.T = T;
+  mpState.mode = 'loading';
+  mpState.genTried = false;
+  var art = $('mp-art');
+  if (art) art.innerHTML = pfLogoImg(T);
+  var sub = $('mp-sub');
+  if (sub) sub.textContent = (lastStock && lastStock.ticker === T && lastStock.companyName) ? lastStock.companyName : T;
+  mpSyncUi();
+  /* Play is called inside the tap, with the file URL built from
+   * the text hash: a cached briefing starts instantly, and iOS
+   * keeps the gesture unlock for the element either way. */
+  el.src = BRIEF_AUDIO_BASE + '/' + T + '/' + briefTextHashClient(text);
+  var p = el.play();
+  if (p && p.catch) p.catch(function () {});
+}
+function mpWire() {
+  var tg = $('mp-toggle'), cl = $('mp-close');
+  if (tg) tg.addEventListener('click', function () { if (mpState.mode === 'playing' || mpState.mode === 'paused') mpToggle(); });
+  if (cl) cl.addEventListener('click', function () { mpStop(true); });
+}
 function wireBriefListen(scope) {
   if (!scope) return;
+  try { mpSyncUi(); } catch (e) {}
   var b = scope.querySelector('.brief-listen');
   if (b) b.addEventListener('click', briefSpeakToggle);
   var h = scope.querySelector('.brief-hide');
@@ -15091,6 +15235,7 @@ function initApp() {
    * cache-first paint makes the first real open instant), and arm
    * swipe-to-dismiss on every bottom sheet. */
   try { bindSheetSwipe(); } catch (e) {}
+  try { mpWire(); } catch (e) {}
   try { bindTopbarTap(); } catch (e) {}
   try { bindOverlaySwipeBack(); } catch (e) {}
   try { loadMarket(); } catch (e) {}

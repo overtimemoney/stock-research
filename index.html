@@ -715,6 +715,13 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
 </div>
 <div id="offline-bar" class="offline-bar" hidden>You&rsquo;re offline &mdash; your lists are saved on this device and will sync when you&rsquo;re back.</div>
 <button id="nav-back" class="nav-back" type="button" hidden aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="mp-bar" hidden>
+  <span class="mp-art" id="mp-art"></span>
+  <div class="mp-meta"><div class="mp-title">Company briefing</div><div class="mp-sub" id="mp-sub"></div></div>
+  <button type="button" id="mp-toggle" aria-label="Pause playback"><svg class="ico" id="mp-toggle-ico" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg></button>
+  <button type="button" id="mp-close" aria-label="Stop playback"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  <div class="mp-prog"><div id="mp-prog-fill"></div></div>
+</div>
 <nav class="tabbar" role="navigation" aria-label="Sections">
   <span class="tab-pill" id="tab-pill" aria-hidden="true"></span>
   <button data-tab="watchlist" aria-label="Watchlist"><span class="tab-ico"><svg class="ico ico-f" viewBox="0 0 24 24"><polygon points="12 2.5 15.09 8.76 22 9.77 17 14.64 18.18 21.52 12 18.27 5.82 21.52 7 14.64 2 9.77 8.91 8.76"/></svg></span></button>
