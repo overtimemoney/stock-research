@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206150217';
+var APP_BUILD = 'stock-research-20261206155216';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12615,9 +12615,7 @@ async function renderPortfolio(doFetch) {
         '<span class="pf-avatar" style="background:' + col + ';color:' + pfInk(col) + '">' + esc(p.ticker.charAt(0)) + pfLogoImg(p.ticker) + '</span>' +
         '<span class="wl-left"><span class="wl-t">' + esc(p.ticker) + '</span>' +
         (qt.name ? '<span class="pf-name">' + esc(qt.name) + '</span>' : '') + '</span>' +
-        '<span class="pf-alloc"' + (isClosed ? '' : ' data-pf-disp="1"') + '>' + (isClosed ? 'Closed' : pfDisplayMode() === 'weight' ? (isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014') : isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014') + '</span>' +
-        '<span class="wl-right"><span class="pf-valpill"' + (isClosed ? '' : ' data-pf-disp="1"') + '>' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : pfDisplayMode() === 'weight' ? (isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014') : isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014') + '</span>' +
-        '<span class="wl-meta" style="text-align:right">' + (isClosed ? 'fully sold' : isNum(r.px) ? fmtMoney(r.px) + '/share' : 'price unavailable') + '</span></span>' +
+        '<span class="wl-right"><span class="pf-valpill"' + (isClosed ? '' : ' data-pf-disp="1"') + (isClosed ? '' : (function () { var f = pfDispFigure(r, frac); return f.col ? ' style="color:' + f.col + '"' : ''; })()) + '>' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : pfDispFigure(r, frac).txt) + '</span></span>' +
         '<span class="pf-chev">\u25be</span>' +
       '</button>';
     if (open) {
@@ -12746,7 +12744,7 @@ async function renderPortfolio(doFetch) {
       e.preventDefault();
       pkOpen({
         title: 'Display data',
-        options: [{ v: 'dollars', label: 'Total amount' }, { v: 'weight', label: 'Portfolio weighting' }],
+        options: [{ v: 'dollars', label: 'Total amount' }, { v: 'cost', label: 'Cost per share' }, { v: 'weight', label: 'Percent of portfolio' }, { v: 'score', label: 'Overall score' }, { v: 'cagr', label: 'Estimated CAGR' }],
         value: pfDisplayMode(),
         onPick: function (v) { lsSet(PF_DISP_KEY, v); renderPortfolio(false); }
       });
@@ -12804,7 +12802,22 @@ async function renderPortfolio(doFetch) {
 var pfOutlookShown = { score: null, cagr: null };
 var pfOutlookRunning = false;
 var PF_DISP_KEY = 'sr_pf_display_v1';
-function pfDisplayMode() { return lsGet(PF_DISP_KEY, 'dollars') === 'weight' ? 'weight' : 'dollars'; }
+function pfDisplayMode() {
+  var m = lsGet(PF_DISP_KEY, 'dollars');
+  return (m === 'cost' || m === 'weight' || m === 'score' || m === 'cagr') ? m : 'dollars';
+}
+/* The one figure a portfolio row shows (Justin's ask, 2026-12-06):
+ * the Display data sheet picks it -- total amount, cost per share,
+ * percent of portfolio, Overall score, or estimated CAGR -- and
+ * the row carries that number alone, Robinhood-style. */
+function pfDispFigure(r, frac) {
+  var m = pfDisplayMode();
+  if (m === 'cost') return { txt: isNum(r.px) ? fmtMoney(r.px) + '/share' : '\u2014', col: null };
+  if (m === 'weight') return { txt: isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014', col: null };
+  if (m === 'score') return { txt: isNum(r.mScore) ? String(r.mScore) : '\u2014', col: isNum(r.mScore) ? 'rgb(' + scoreRgb(r.mScore).join(',') + ')' : null };
+  if (m === 'cagr') return { txt: isNum(r.cagr) ? pfFmtCagr(r.cagr) : '\u2014', col: isNum(r.cagr) ? (r.cagr >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') : null };
+  return { txt: isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014', col: null };
+}
 var PF_SORT_KEY = 'sr_pf_sort_v1';
 function pfSortMode() {
   var m = lsGet(PF_SORT_KEY, 'weight');
