@@ -257,6 +257,11 @@ label input, label textarea { margin-top: 5px; font-weight: 500; }
 .sc-price { text-align: right; }
 .sc-price .p { font-size: 28px; font-weight: 900; }
 .sc-price .chg { font-size: 15px; font-weight: 800; }
+.sc-head-r { display: flex; align-items: flex-start; gap: 16px; margin-left: auto; }
+.sc-est { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.sc-est .sc-proj-v { font-size: 20px; line-height: 1.4; }
+.sc-est .sc-proj-v.sc-proj-wait { font-size: 12px; line-height: 2.3; }
+.sc-est-l { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .up { color: var(--good); } .down { color: var(--bad); }
 .verdict {
   /* 2026-11-18 late: Justin asked for the verdict banner colors back

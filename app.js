@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206173038';
+var APP_BUILD = 'stock-research-20261206173159';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4677,15 +4677,27 @@ function cashDebtHtml(d) {
  * and hides the strip when no forecast path exists. The fill guards
  * on the strip's own ticker attribute, so a slow answer for a stock
  * the user has already tapped away from never lands. */
-function projStripHtml(id, ticker, curPrice) {
+function projValueHtml(ticker, curPrice) {
   var saved = pjSavedCagr(ticker, curPrice);
   var freshEnt = wlProjEntry(ticker);
   var staleEnt = freshEnt ? null : wlProjStale(ticker);
   var cached = isNum(saved) ? saved : (freshEnt ? freshEnt.cagr : (staleEnt ? staleEnt.cagr : null));
-  var v = isNum(cached)
+  return isNum(cached)
     ? '<span class="sc-proj-v ' + (cached >= 0 ? 'up' : 'down') + (staleEnt && !isNum(saved) ? ' sc-proj-stale' : '') + '">' + (cached >= 0 ? '+' : '') + fmtNum(cached, 1) + '%/yr</span>'
     : '<span class="sc-proj-v sc-proj-wait">Estimating\u2026</span>';
+}
+function projStripHtml(id, ticker, curPrice) {
+  var v = projValueHtml(ticker, curPrice);
   return '<button type="button" class="sc-proj" id="' + id + '" data-proj-ticker="' + esc(ticker) + '" aria-label="Open the projection for ' + esc(ticker) + '"><span class="sc-proj-l"><b>Estimated return</b></span><span class="sc-proj-r">' + v + '<span class="sc-proj-chev">\u203a</span></span></button>';
+}
+/* The Research header's inline form (Justin's ask, 2026-12-06):
+ * the estimated return leaves its full-width strip and sits in
+ * the price row instead, at the far right -- value over a small
+ * label, mirroring the price block beside it. Still the same
+ * button: tapping it opens the projection, and projStripFill
+ * fills (or hides) it exactly like the strip. */
+function projInlineHtml(id, ticker, curPrice) {
+  return '<button type="button" class="sc-est" id="' + id + '" data-proj-ticker="' + esc(ticker) + '" aria-label="Open the projection for ' + esc(ticker) + '">' + projValueHtml(ticker, curPrice) + '<span class="sc-est-l">Est. return</span></button>';
 }
 function projStripFill(id, ticker) {
   if (isNum(pjSavedCagr(ticker))) return;
@@ -4759,9 +4771,9 @@ function renderScorecard(d) {
   var html = '<div class="card">';
   html += '<div class="sc-head"><div class="sc-head-l">' + logoTile(d.ticker, 'lg') + '<div><div class="sc-name">' + esc(d.companyName || d.ticker) + '</div>' +
     '<div class="sc-sub">' + esc([d.ticker, d.exchange, d.sector, d.industry].filter(Boolean).join(' · ')) + '</div></div></div>' +
-    '<div class="sc-price"><div class="p">' + fmtMoney(d.price) + '</div>' +
-    '<div class="chg ' + chgCls + '">' + (isNum(d.dayChangePct) ? fmtPct(d.dayChangePct) + ' today' : '') + '</div></div></div>';
-  html += projStripHtml('sc-proj', d.ticker, d.price);
+    '<div class="sc-head-r"><div class="sc-price"><div class="p">' + fmtMoney(d.price) + '</div>' +
+    '<div class="chg ' + chgCls + '">' + (isNum(d.dayChangePct) ? fmtPct(d.dayChangePct) + ' today' : '') + '</div></div>' +
+    projInlineHtml('sc-proj', d.ticker, d.price) + '</div></div>';
   html += overallHtml('sc-overall-v', d);
   if (d.about) {
     var abLong = d.about.length > 240;
