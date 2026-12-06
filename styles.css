@@ -875,6 +875,19 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
  * while the tab reloads. Position/opacity are driven inline. */
 #ptr-ind { position: fixed; top: 0; left: 50%; z-index: 300; width: 38px; height: 38px; border-radius: 50%; background: var(--elev); border: 1px solid var(--line); color: var(--gold); display: flex; align-items: center; justify-content: center; opacity: 0; transform: translate(-50%, -52px); pointer-events: none; box-shadow: var(--shadow); }
 #ptr-ind.ptr-on svg { animation: ptr-spin 0.8s linear infinite; }
+/* Robinhood-style option sheets (2026-12-06): every dropdown in
+ * the app opens this bottom sheet -- dimmed backdrop, a title,
+ * one row per option, a gold check on the current choice. */
+#pk-overlay { position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, 0); transition: background .24s ease; }
+#pk-overlay.on { background: rgba(0, 0, 0, .55); }
+.pk-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--elev); border-radius: 24px 24px 0 0; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); transform: translateY(102%); transition: transform .26s cubic-bezier(.32, .72, .28, 1); max-height: 72vh; overflow-y: auto; }
+#pk-overlay.on .pk-sheet { transform: translateY(0); }
+.pk-grab { width: 38px; height: 5px; border-radius: 99px; background: var(--line); margin: 2px auto 10px; }
+.pk-title { text-align: center; font-size: 15px; font-weight: 800; color: var(--text); padding: 2px 0 8px; }
+.pk-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; border-top: 1px solid var(--row-line); color: var(--text); font: inherit; font-size: 15px; padding: 15px 2px; cursor: pointer; text-align: left; }
+.pk-opt:first-child { border-top: 0; }
+.pk-check { color: var(--gold); font-weight: 800; }
+[data-pf-disp] { cursor: pointer; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 .brief-p { margin: 0 0 8px; line-height: 1.45; }
 .brief-p:last-child { margin-bottom: 0; }

@@ -209,8 +209,8 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
     <h2 class="tab-title">Custom <span class="gold-text">Screener</span></h2>
     <div id="scr-saved" class="scr-saved"></div>
     <div class="card scr-controls">
-      <label class="scr-row"><span>Index</span><select id="scr-ix"><option value="both">All indexes</option><option value="spx">S&amp;P 500</option><option value="rut">Russell 2000</option><option value="tot">Total market</option></select></label>
-      <label class="scr-row"><span>Sector</span><select id="scr-sector"><option value="all">All sectors</option></select></label>
+      <label class="scr-row"><span>Index</span><select id="scr-ix" data-pk-title="Index"><option value="both">All indexes</option><option value="spx">S&amp;P 500</option><option value="rut">Russell 2000</option><option value="tot">Total market</option></select></label>
+      <label class="scr-row"><span>Sector</span><select id="scr-sector" data-pk-title="Sector"><option value="all">All sectors</option></select></label>
       <label class="scr-row"><span>Forward P/E, max</span><input id="scr-fpe" type="number" step="any" min="0" inputmode="decimal"></label>
       <label class="scr-row"><span>PEG, max</span><input id="scr-peg" type="number" step="any" min="0" inputmode="decimal"></label>
       <label class="scr-row"><span>Market cap, min ($B)</span><input id="scr-mcap" type="number" step="any" min="0" inputmode="decimal"></label>
@@ -222,7 +222,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
       <label class="scr-row"><span>Profit margin, min %</span><input id="scr-pm" type="number" step="any" inputmode="decimal"></label>
       <label class="scr-row"><span>Current ratio, min</span><input id="scr-cr" type="number" step="any" min="0" inputmode="decimal"></label>
       <label class="scr-row"><span>Dividend yield, min %</span><input id="scr-dy" type="number" step="any" min="0" inputmode="decimal"></label>
-      <label class="scr-row"><span>Sort by</span><select id="scr-sort"><option value="mcap">Market cap</option><option value="fpe">Forward P/E (low)</option><option value="growth">EPS growth</option><option value="cagr">CAGR (high)</option><option value="below">Below 52-wk high</option><option value="sector">Sector</option></select></label>
+      <label class="scr-row"><span>Sort by</span><select id="scr-sort" data-pk-title="Sort by"><option value="mcap">Market cap</option><option value="fpe">Forward P/E (low)</option><option value="growth">EPS growth</option><option value="cagr">CAGR (high)</option><option value="below">Below 52-wk high</option><option value="sector">Sector</option></select></label>
       <div class="scr-actions">
         <button type="button" class="btn-gold" id="scr-run">Run screen</button>
         <button type="button" class="btn-ghost" id="scr-save">Save screen</button>
@@ -248,7 +248,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
       <span id="wl-status" class="status"></span>
       <span class="wl-tools-r">
         <label class="wl-sort-lab">Sort
-          <select id="wl-sort" aria-label="Sort watchlist">
+          <select id="wl-sort" aria-label="Sort watchlist" data-pk-title="Sort">
             <option value="added">Date added</option>
             <option value="valuation">Valuation: high → low</option>
             <option value="valuation-asc">Valuation: low → high</option>
@@ -285,7 +285,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
           <label>How many shares do you own?<input id="pf-shares" type="number" step="any" min="0" placeholder="e.g. 12.5"></label>
         </div>
         <div class="grid2">
-          <label>Are dividends reinvested?<select id="pf-drip"><option value="yes">Yes — reinvested (DRIP)</option><option value="no">No — paid out as cash</option></select></label>
+          <label>Are dividends reinvested?<select id="pf-drip" data-pk-title="Dividends reinvested"><option value="yes">Yes — reinvested (DRIP)</option><option value="no">No — paid out as cash</option></select></label>
         </div>
         <button type="submit" class="btn-gold wide">Add to portfolio</button>
       </form>
@@ -294,7 +294,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
     <div class="row-between wl-tools pf-ov">
       <span id="pf-status" class="status"></span>
       <span class="wl-tools-r"><label class="wl-sort-lab">Sort
-          <select id="pf-sort" aria-label="Sort portfolio">
+          <select id="pf-sort" aria-label="Sort portfolio" data-pk-title="Sort">
             <option value="weight">Weight</option>
             <option value="cagr">Expected return</option>
             <option value="score">Overall score</option>

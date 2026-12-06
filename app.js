@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206144831';
+var APP_BUILD = 'stock-research-20261206150217';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3146,7 +3146,14 @@ function bindPxRange(d) {
     ddAnimBody(menu, open);
     if (open) pxSyncRangeLabel(d);
   }
-  btn.addEventListener('click', function () { setOpen(menu.hidden); });
+  btn.addEventListener('click', function () {
+    pkOpen({
+      title: 'Price range',
+      options: PX_RANGES.map(function (r) { return { v: r.key, label: r.key }; }),
+      value: scRangePreset,
+      onPick: function (v) { pxSnapRange(d, v); }
+    });
+  });
   menu.querySelectorAll('[data-range]').forEach(function (opt) {
     opt.addEventListener('click', function () { setOpen(false); pxSnapRange(d, opt.getAttribute('data-range')); });
   });
@@ -12191,6 +12198,72 @@ function briefLineStop() {
   if (briefLineTimer) { clearInterval(briefLineTimer); briefLineTimer = null; }
 }
 
+/* Robinhood-style option sheets (Justin's ask, 2026-12-06): every
+ * dropdown in the app opens a bottom sheet -- title, one row per
+ * option, a gold check on the current choice -- instead of the
+ * native select menu. The underlying <select> stays in the DOM and
+ * keeps owning the value: picking a row sets it and fires change,
+ * so every existing handler and saved preference works untouched. */
+function pkEnsure() {
+  var ov = $('pk-overlay');
+  if (ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'pk-overlay';
+  ov.hidden = true;
+  ov.innerHTML = '<div class="pk-sheet" role="dialog" aria-modal="true"><div class="pk-grab"></div><div class="pk-title"></div><div class="pk-opts"></div></div>';
+  document.body.appendChild(ov);
+  ov.addEventListener('pointerdown', function (e) { if (e.target === ov) pkClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pkClose(); });
+  return ov;
+}
+function pkOpen(cfg) {
+  var ov = pkEnsure();
+  ov.querySelector('.pk-title').textContent = cfg.title || 'Choose';
+  var box = ov.querySelector('.pk-opts');
+  box.innerHTML = cfg.options.map(function (o) {
+    return '<button type="button" class="pk-opt" data-pk-v="' + esc(o.v) + '"><span>' + esc(o.label) + '</span>' +
+      (o.v === cfg.value ? '<span class="pk-check">\u2713</span>' : '') + '</button>';
+  }).join('');
+  box.querySelectorAll('[data-pk-v]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-pk-v');
+      pkClose();
+      if (cfg.onPick) cfg.onPick(v);
+    });
+  });
+  ov.hidden = false;
+  requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('on'); }); });
+}
+function pkClose() {
+  var ov = $('pk-overlay');
+  if (!ov || ov.hidden) return;
+  ov.classList.remove('on');
+  setTimeout(function () { ov.hidden = true; }, 240);
+}
+function pkEnhanceSelect(sel) {
+  if (sel._pkBound) return;
+  sel._pkBound = true;
+  function openSheet() {
+    pkOpen({
+      title: sel.getAttribute('data-pk-title') || sel.getAttribute('aria-label') || 'Choose',
+      options: Array.prototype.map.call(sel.options, function (o) { return { v: o.value, label: o.textContent }; }),
+      value: sel.value,
+      onPick: function (v) {
+        if (sel.value !== v) {
+          sel.value = v;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    });
+  }
+  sel.addEventListener('pointerdown', function (e) { e.preventDefault(); openSheet(); });
+  sel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  sel.addEventListener('click', function (e) { e.preventDefault(); });
+  sel.addEventListener('keydown', function (e) {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); openSheet(); }
+  });
+}
+
 /* Pull-to-refresh (Justin's ask, 2026-12-06): swipe down from the
  * very top of a tab, Instagram-style, and that tab's data reloads.
  * It replaces the Refresh prices buttons, removed the same day.
@@ -12542,8 +12615,8 @@ async function renderPortfolio(doFetch) {
         '<span class="pf-avatar" style="background:' + col + ';color:' + pfInk(col) + '">' + esc(p.ticker.charAt(0)) + pfLogoImg(p.ticker) + '</span>' +
         '<span class="wl-left"><span class="wl-t">' + esc(p.ticker) + '</span>' +
         (qt.name ? '<span class="pf-name">' + esc(qt.name) + '</span>' : '') + '</span>' +
-        '<span class="pf-alloc">' + (isClosed ? 'Closed' : isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014') + '</span>' +
-        '<span class="wl-right"><span class="pf-valpill">' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014') + '</span>' +
+        '<span class="pf-alloc"' + (isClosed ? '' : ' data-pf-disp="1"') + '>' + (isClosed ? 'Closed' : pfDisplayMode() === 'weight' ? (isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014') : isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014') + '</span>' +
+        '<span class="wl-right"><span class="pf-valpill"' + (isClosed ? '' : ' data-pf-disp="1"') + '>' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : pfDisplayMode() === 'weight' ? (isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014') : isNum(r.val) ? fmtMoney(r.val, 0) : '\u2014') + '</span>' +
         '<span class="wl-meta" style="text-align:right">' + (isClosed ? 'fully sold' : isNum(r.px) ? fmtMoney(r.px) + '/share' : 'price unavailable') + '</span></span>' +
         '<span class="pf-chev">\u25be</span>' +
       '</button>';
@@ -12667,6 +12740,18 @@ async function renderPortfolio(doFetch) {
       }
     });
   });
+  document.querySelectorAll('[data-pf-disp]').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      pkOpen({
+        title: 'Display data',
+        options: [{ v: 'dollars', label: 'Total amount' }, { v: 'weight', label: 'Portfolio weighting' }],
+        value: pfDisplayMode(),
+        onPick: function (v) { lsSet(PF_DISP_KEY, v); renderPortfolio(false); }
+      });
+    });
+  });
   document.querySelectorAll('[data-pf-toggle]').forEach(function (b) {
     b.addEventListener('click', function () {
       var T = b.getAttribute('data-pf-toggle');
@@ -12718,6 +12803,8 @@ async function renderPortfolio(doFetch) {
  * missing and the card re-renders (and re-animates) when it lands. */
 var pfOutlookShown = { score: null, cagr: null };
 var pfOutlookRunning = false;
+var PF_DISP_KEY = 'sr_pf_display_v1';
+function pfDisplayMode() { return lsGet(PF_DISP_KEY, 'dollars') === 'weight' ? 'weight' : 'dollars'; }
 var PF_SORT_KEY = 'sr_pf_sort_v1';
 function pfSortMode() {
   var m = lsGet(PF_SORT_KEY, 'weight');
@@ -14580,6 +14667,7 @@ function initApp() {
     pfSortSel.addEventListener('change', function () { lsSet(PF_SORT_KEY, pfSortSel.value); renderPortfolio(false); });
   }
   ptrInit();
+  document.querySelectorAll('select').forEach(pkEnhanceSelect);
   var pfBtn = document.querySelector('.tabbar button[data-tab="portfolio"]');
   if (pfBtn) pfBtn.addEventListener('click', function () { renderPortfolio(!pfFetchedOnce); });
   renderPortfolio(false);
