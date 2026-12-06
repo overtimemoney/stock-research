@@ -709,6 +709,7 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .pf-sum-today { text-align: right; flex: none; padding-top: 5px; }
 .pf-sum-tpct { font-size: 15px; font-weight: 800; }
 .pf-c-note { text-align: center; margin-top: 8px; }
+.pf-c-ls { font-size: 10px; font-weight: 700; letter-spacing: .08em; fill: var(--muted); }
 .pf-c-l { font-size: 12px; font-weight: 700; letter-spacing: .08em; fill: var(--muted); }
 .pf-avatar { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: #141414; font-size: 15px; font-weight: 900; flex: 0 0 auto; }
 .pf-avatar .pf-logo { padding: 4px; }
