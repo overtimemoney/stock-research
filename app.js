@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206042504';
+var APP_BUILD = 'stock-research-20261206043433';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12038,24 +12038,31 @@ function briefHtml(j) {
     (j.paras || []).map(function (p) { return '<p class="brief-p">' + esc(p) + '</p>'; }).join('') + '</div>';
 }
 function briefFactsText(d) {
-  var L = [];
-  L.push('Company: ' + (d.companyName || d.ticker) + ' (' + d.ticker + ')' + (d.sector ? ', ' + d.sector : '') + (d.industry ? ' / ' + d.industry : ''));
-  if (d.about) L.push('About: ' + String(d.about).slice(0, 600));
+  /* Two fact sheets for the briefing's two separately cached parts
+   * (Justin's cache policy, 2026-12-05): LS feeds the STORY (the
+   * business, its health, the SWOT, the risks -- cached 30 days or
+   * until the next earnings lands); LN feeds the NUMBERS (price,
+   * scores, projected return, earnings date -- refreshed by the
+   * app's 5% rule or at 30 days). The returned basis is the live
+   * numbers snapshot the 5% rule is judged against next visit. */
+  var LS = [], LN = [];
+  LS.push('Company: ' + (d.companyName || d.ticker) + ' (' + d.ticker + ')' + (d.sector ? ', ' + d.sector : '') + (d.industry ? ' / ' + d.industry : ''));
+  if (d.about) LS.push('About: ' + String(d.about).slice(0, 600));
   if (d.bizSegs && d.bizSegs.length) {
-    L.push('Revenue mix: ' + d.bizSegs.slice(0, 5).map(function (s) { return s.name + ' ' + fmtNum(s.pct, 0) + ' percent'; }).join(', '));
+    LS.push('Revenue mix: ' + d.bizSegs.slice(0, 5).map(function (s) { return s.name + ' ' + fmtNum(s.pct, 0) + ' percent'; }).join(', '));
   }
   if (isNum(d.price)) {
     var mline = 'Share price: ' + fmtMoney(d.price);
     if (isNum(d.marketCap)) mline += '. Market cap: ' + fmtCap(d.marketCap);
     if (isNum(d.pctBelowHigh) && d.pctBelowHigh > 0) mline += '. The stock trades ' + fmtNum(d.pctBelowHigh, 0) + ' percent below its 52-week high';
-    L.push(mline + '.');
+    LN.push(mline + '.');
   }
   var sc = scoreStock(d, STD_W), rk = riskScore(d, STD_W);
   var cc = overallCachedCagr(d.ticker, d.price);
   var ov = overallScore(d, cc.cagr);
-  if (sc.score != null) L.push('Value score: ' + sc.score + ' out of 100 (verdict: ' + sc.verdict + ').');
-  if (rk.score != null) L.push('Safety score: ' + (100 - rk.score) + ' out of 100 (higher means safer).');
-  if (ov != null) L.push('Overall score: ' + ov + ' out of 100.');
+  if (sc.score != null) LN.push('Value score: ' + sc.score + ' out of 100 (verdict: ' + sc.verdict + ').');
+  if (rk.score != null) LN.push('Safety score: ' + (100 - rk.score) + ' out of 100 (higher means safer).');
+  if (ov != null) LN.push('Overall score: ' + ov + ' out of 100.');
   function drivers(factors, label) {
     var fs = (factors || []).filter(function (f) { return f.max > 0; }).slice().sort(function (a, b) { return (b.pts / b.max) - (a.pts / a.max); });
     if (!fs.length) return;
@@ -12063,7 +12070,7 @@ function briefFactsText(d) {
     var line = label + ' score, strongest factors: ' + fs.slice(0, 2).map(fmtF).join('; ');
     var weak = fs.slice(2).filter(function (f) { return (f.pts / f.max) < 0.5; }).slice(-2);
     if (weak.length) line += '. Weakest: ' + weak.map(fmtF).join('; ');
-    L.push(line + '.');
+    LN.push(line + '.');
   }
   drivers(sc.factors, 'Value');
   drivers(rk.factors, 'Safety');
@@ -12073,21 +12080,39 @@ function briefFactsText(d) {
   if (isNum(d.epsGrowthNextY)) fin.push('earnings expected to grow ' + fmtNum(d.epsGrowthNextY, 0) + ' percent next year');
   if (isNum(d.debtEq)) fin.push('debt to equity ' + fmtNum(d.debtEq, 2));
   if (isNum(d.beta)) fin.push('beta ' + fmtNum(d.beta, 2));
-  if (fin.length) L.push('Key figures: ' + fin.join(', ') + '.');
-  if (isNum(d.epsTTM)) L.push('Earnings per share over the last twelve months: $' + fmtNum(d.epsTTM, 2) + '.');
+  if (fin.length) LS.push('Key figures: ' + fin.join(', ') + '.');
+  if (isNum(d.epsTTM)) LS.push('Earnings per share over the last twelve months: $' + fmtNum(d.epsTTM, 2) + '.');
   var fc = (d.epsForecasts || []).filter(function (r) { return r && isNum(r.eps); }).slice(0, 4);
   if (fc.length) {
-    L.push('Analyst earnings forecasts: ' + fc.map(function (r) {
+    LS.push('Analyst earnings forecasts: ' + fc.map(function (r) {
       return 'fiscal ' + r.fiscalEnd + ' $' + fmtNum(r.eps, 2) + (isNum(r.n) && r.n > 0 ? ' (' + r.n + ' analysts)' : '');
     }).join(', ') + '.');
   }
   var cagr = isNum(cc.cagr) ? cc.cagr : wlProjectCagr(d);
-  if (isNum(cagr)) L.push('Projection: at today\'s price the app\'s base case works out to about ' + fmtNum(cagr, 1) + ' percent a year over the next four years, dividends reinvested.');
+  if (isNum(cagr)) LN.push('Projection: at today\'s price the app\'s base case works out to about ' + fmtNum(cagr, 1) + ' percent a year over the next four years, dividends reinvested.');
+  var swB = buildSwot(d);
+  var swParts = [];
+  var swKeep = function (s) { return !/52-week high|1-yr target|analysts' 1-yr|PEG|upside from here|scorecard still rates/i.test(s); };
+  if (swB.S.some(swKeep)) swParts.push('Strengths: ' + swB.S.filter(swKeep).join(' '));
+  if (swB.W.some(swKeep)) swParts.push('Weaknesses: ' + swB.W.filter(swKeep).join(' '));
+  if (swB.O.some(swKeep)) swParts.push('Opportunities: ' + swB.O.filter(swKeep).join(' '));
+  if (swB.T.some(swKeep)) swParts.push('Threats: ' + swB.T.filter(swKeep).join(' '));
+  if (swParts.length) LS.push('SWOT from the numbers: ' + swParts.join(' '));
   var flags = flagsFor(d);
-  if (flags.length) L.push('Watch-outs: ' + flags.map(function (f) { return f.name + ' -- ' + f.why; }).join(' '));
-  if (isNum(d.divYield) && d.divYield > 0) L.push('Dividend yield: ' + fmtNum(d.divYield, 2) + ' percent a year.');
-  if (d.earnNext) L.push('Next earnings report date: ' + d.earnNext + '.');
-  return L.join('\n');
+  if (flags.length) LS.push('Watch-outs: ' + flags.map(function (f) { return f.name + ' -- ' + f.why; }).join(' '));
+  if (isNum(d.divYield) && d.divYield > 0) LS.push('Dividend yield: ' + fmtNum(d.divYield, 2) + ' percent a year.');
+  if (d.earnNext) LN.push('Next earnings report date: ' + d.earnNext + '.');
+  return {
+    story: LS.join('\n'),
+    nums: LN.join('\n'),
+    basis: {
+      price: isNum(d.price) ? d.price : null,
+      value: sc.score,
+      safety: rk.score != null ? 100 - rk.score : null,
+      overall: ov,
+      cagr: isNum(cagr) ? cagr : null
+    }
+  };
 }
 function briefResetSpeakUi() {
   briefSpeechOn = false;
@@ -12181,18 +12206,40 @@ async function loadBriefing(d) {
   briefLineStart(zone);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+    var pack = briefFactsText(d);
+    /* The 5% rule for the numbers part (Justin's policy, 2026-12-05):
+     * judged against the basis stored with the last numbers segment
+     * -- price moved 5%+, or the value / safety / overall score or
+     * the projected return moved 5+ points, and the segment is
+     * regenerated; otherwise the Worker's cache serves it. */
+    var storedBasis = lsGet('sr_brief_v1', {})[d.ticker] || null;
+    var forceNums = false;
+    if (storedBasis && pack.basis) {
+      var b0 = storedBasis, b1 = pack.basis;
+      if (isNum(b0.price) && isNum(b1.price) && b0.price > 0 && Math.abs(b1.price / b0.price - 1) >= 0.05) forceNums = true;
+      ['value', 'safety', 'overall', 'cagr'].forEach(function (k) {
+        if (isNum(b0[k]) && isNum(b1[k]) && Math.abs(b1[k] - b0[k]) >= 5) forceNums = true;
+      });
+    }
     var r = await fetch(BRIEF_URL, {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
-      body: JSON.stringify({ ticker: d.ticker, u: uid, facts: briefFactsText(d) })
+      body: JSON.stringify({ ticker: d.ticker, u: uid, factsStory: pack.story, factsNums: pack.nums, earnNext: d.earnNext || null, forceNums: forceNums, basis: pack.basis })
     });
     var j = await r.json();
     briefLineStop();
     var z = $('sc-brief-zone');
     if (!z || !lastStock || lastStock.ticker !== d.ticker) return;
-    if (j && j.ok && j.text) {
-      briefSession = { T: d.ticker, speech: j.text };
-      z.innerHTML = briefHtml(j);
+    if (j && j.ok && (j.story || j.nums)) {
+      var paras = ((j.story && j.story.paras) || []).concat((j.nums && j.nums.paras) || []);
+      var text = [j.story && j.story.text, j.nums && j.nums.text].filter(Boolean).join(' ');
+      if (j.nums && j.nums.basis) {
+        var bm = lsGet('sr_brief_v1', {});
+        bm[d.ticker] = j.nums.basis;
+        lsSet('sr_brief_v1', bm);
+      }
+      briefSession = { T: d.ticker, speech: text };
+      z.innerHTML = briefHtml({ paras: paras });
       wireBriefListen(z);
       return;
     }
