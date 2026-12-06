@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206163558';
+var APP_BUILD = 'stock-research-20261206163918';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1833,13 +1833,14 @@ function moreBlockHtml(d) {
    * by grant only, so most accounts see the lock. */
   if (!srPro()) return moreLockHtml();
   var secs = '';
+  var earnSec = earnLineHtml(d);
+  if (earnSec) secs += '<div class="more-sec">' + earnSec + '</div>';
   if (d.ceo) secs += '<div class="more-sec"><p class="earn-line ceo-line">' + ceoHeadHtml(d) + '</p>' + ceoInnerHtml(d) + '</div>';
   var bi = bizInnerHtml(d);
   if (bi) secs += '<div class="more-sec"><p class="earn-line ceo-line">How it makes money</p>' + bi + '</div>';
-  /* The earnings line is NOT in here anymore (2026-11-19): it
-   * also rendered standalone under this block for confirmed
-   * dates, so those stocks showed it twice. It now lives in
-   * exactly one place — directly under More, always visible. */
+  /* The earnings line lives INSIDE More now (Justin's call,
+   * 2026-12-06 -- it sat standalone under this block since
+   * 2026-11-19). It is the first section of the More body. */
   /* Moat / Competitors / Market size live UNDER More now
    * (Justin's call, 2026-11-19): the scorecard had two "More"
    * labels and a stack of sibling dropdowns. Their own toggles
@@ -4747,7 +4748,6 @@ function renderScorecard(d) {
   }
   html += '<div id="sc-brief-zone"></div>';
   html += moreBlockHtml(d);
-  html += earnLineHtml(d);
 
   if (d.history && d.history.length >= 2) {
     html += '<div class="section-h px-range-h">Price' +
