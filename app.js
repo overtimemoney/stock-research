@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206222419';
+var APP_BUILD = 'stock-research-20261206224812';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -16724,6 +16724,20 @@ if (typeof document !== 'undefined' && document.getElementById) {
  * $44,063,147 at 20% — the graph and the quiz answers can't disagree.
  * A failure anywhere in this block must never break the app, so the
  * whole thing is guarded and returns quietly. */
+
+/* One progress ladder for the WHOLE first-run flow (Justin,
+ * 2026-12-06): a single bar the user watches fill from the welcome
+ * screen to the account gate — never a fresh bar per section, which
+ * made the flow feel endless. srOnbFrac(stage) returns the fraction
+ * of the flow complete AT that stage: (index + 1) / 16 across the
+ * 16 stages below. The calibration and quiz modules read their bar
+ * fill from here, and the sections' CSS first-paint widths are the
+ * same fractions, so every section's bar is the same bar. */
+window.srOnbFrac = function (stage) {
+  var ORDER = ['welcome', 'cal1', 'cal2', 'setup1', 'q1', 'reveal1', 'setup2', 'q2', 'reveal2', 'final', 'grid', 'building', 'plan', 'proof', 'commit', 'account'];
+  var i = ORDER.indexOf(stage);
+  return i < 0 ? 0 : (i + 1) / ORDER.length;
+};
 (function srOnboarding() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (typeof localStorage === 'undefined') return;
@@ -16816,13 +16830,15 @@ if (typeof document !== 'undefined' && document.getElementById) {
       }
     }
 
-    /* Progress header (signage only): the bar fills evenly across
-     * the seven pages of the flow — page n fills n/7 of the bar.
-     * No question counter anywhere (Justin, 2026-12-06): questions
-     * are not numbered, so the bar is the only progress signage. */
+    /* Progress header (signage only): the bar is the WHOLE
+     * onboarding's bar (window.srOnbFrac) — the quiz's seven pages
+     * occupy their rungs of the one 16-stage ladder, so the fill
+     * never restarts between sections. No question counter anywhere
+     * (Justin, 2026-12-06): questions are not numbered, so the bar
+     * is the only progress signage. */
     function setProgress(page) {
       var fill = document.getElementById('ob-bar-fill');
-      if (fill) fill.style.width = (page * 100 / 7) + '%';
+      if (fill) fill.style.width = (window.srOnbFrac(PAGES[page - 1]) * 100) + '%';
     }
 
     /* The seven pages, in order. showPage() is the ONLY way the
@@ -17099,9 +17115,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
     if (p1) p1.hidden = n !== 1;
     if (p2) p2.hidden = n !== 2;
     var fill = document.getElementById('cal-bar-fill');
-    if (fill) fill.style.width = (n * 50) + '%';
-    var label = document.getElementById('cal-step-label');
-    if (label) label.textContent = n === 1 ? 'First, you' : 'One more';
+    if (fill) fill.style.width = (window.srOnbFrac(n === 1 ? 'cal1' : 'cal2') * 100) + '%';
     statScreen(n === 1 ? 'cal1' : 'cal2');
   }
   function finish() {

@@ -1079,8 +1079,7 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .cal-overlay { z-index: 204; }
 .cal-progress { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; }
 .cal-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.cal-bar-fill { height: 100%; width: 50%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
-.cal-step-label { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.cal-bar-fill { height: 100%; width: 12.5%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
 /* Questions sit at the TOP of the screen (Justin, 2026-12-06):
  * the calibration pages and the quiz question pages drop the
  * shared clamp() float and start right under the progress bar. */
@@ -1164,7 +1163,7 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .ob-disclaimer { font-size: 12px; line-height: 1.4; color: var(--muted); margin: 0 0 8px; }
 .ob-progress { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; }
 .ob-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.ob-bar-fill { height: 100%; width: 14.29%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
+.ob-bar-fill { height: 100%; width: 25%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
 .ob-hint { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; margin: 8px 0 0; }
 .ob-hint[hidden] { display: none; }
 /* Final page (decluttered 2026-11-28 at Justin's word — "too many
