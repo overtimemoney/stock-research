@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206205311';
+var APP_BUILD = 'stock-research-20261206222419';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -10305,10 +10305,20 @@ async function scanAdoptShared() {
     if (scanRunning) return false;
     var cur = getScan();
     if (cur && cur.date === scanDayKey() && (cur.done || cur.partial || cur.fromData)) return false; // today's list already settled on-device
-    var spx = await scanFetchShared('spx');
+    /* The window reaches back to the previous trading day, not a
+     * flat 48h (2026-12-06): a Friday pass is the latest word all
+     * weekend, and the flat 48h killed adoption every Saturday
+     * afternoon through Monday. A fresh phone on a Sunday refused
+     * the finished shared scan, fell back to a hosted snapshot
+     * that was weeks stale (rejected for age), and ground through
+     * an on-device scan whose Total Market page can never fill --
+     * that index only ever comes from the shared pass. */
+    var winDays = Math.round((Date.parse(scanDayKey() + 'T12:00:00') - Date.parse(scanPrevTradingDay(scanDayKey()) + 'T12:00:00')) / 86400000) + 2;
+    var winMs = winDays * 24 * 3600 * 1000;
+    var spx = await scanFetchShared('spx', winMs);
     if (!spx) return false;
-    var rut = await scanFetchShared('rut');
-    var tot = await scanFetchShared('tot');
+    var rut = await scanFetchShared('rut', winMs);
+    var tot = await scanFetchShared('tot', winMs);
     var asOfDay = pfKeyToISO(pfDkey(new Date(spx.asOf)));
     if (asOfDay !== scanDayKey()) {
       // Yesterday's pass: refresh the stored dataset only (if newer),
@@ -18185,7 +18195,17 @@ if (typeof document !== 'undefined' && document.getElementById) {
       try {
         var s = getScan();
         if (s) {
-          if (!best && s.results) {
+          /* Only a CHECKED state may name the pick (2026-12-06):
+           * an on-device or dataset state carries preliminary
+           * quick scores (checked === false -- "the deep-dive
+           * decides what may be shown"), whose #1 can be a stock
+           * the deep check knocks down: MU crowned at 93 off its
+           * quick score while its cyclical severity caps the
+           * checked verdict at 70. The scan card has refused to
+           * show prelim scores since 2026-11-12; with no checked
+           * state the proof screen falls through to the published
+           * fully-checked Top 10 (fetchProofShared) instead. */
+          if (!best && s.results && s.checked === true) {
             takeBest(s.results);
             if (best) {
               /* The day the shown lists belong to: the shared

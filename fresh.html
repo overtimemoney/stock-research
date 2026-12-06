@@ -13,8 +13,10 @@
 <script>
 /* Fresh-start test utility — NOT linked from the app UI.
  * Wipes THIS browser context's first-run state and auth session for
- * the app origin, then bounces to the app root so onboarding replays
- * from the welcome screen as a pretend new user.
+ * the app origin, purges every Cache Storage cache and unregisters
+ * every service worker for the origin (so a stale SW-served shell
+ * cannot survive the reset), then bounces to the app root so
+ * onboarding replays from the welcome screen as a pretend new user.
  * Synced-data keys (watchlist / portfolio / journal / projections)
  * are deliberately NOT touched. */
 (function () {
@@ -44,7 +46,35 @@
      * identity wipe removes this key too.) */
     localStorage.removeItem('sr_pro_v1');
   } catch (e) {}
-  window.location.replace('./');
+
+  function go() { window.location.replace('./'); }
+
+  /* Defeat the stale shell (2026-12-06): a service worker or Cache
+   * Storage entry from an older build can keep serving the pre-fix
+   * app even after the localStorage wipe. Delete every cache and
+   * unregister every SW registration for this origin BEFORE the
+   * redirect — but never trap the user here: if any of it hangs,
+   * redirect anyway after ~2s. */
+  var jobs = [];
+  try {
+    if (window.caches && caches.keys) {
+      jobs.push(caches.keys().then(function (names) {
+        return Promise.all(names.map(function (n) { return caches.delete(n); }));
+      }));
+    }
+  } catch (e) {}
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+        return Promise.all(regs.map(function (r) { return r.unregister(); }));
+      }));
+    }
+  } catch (e) {}
+  if (!jobs.length) { go(); return; }
+  var done = false;
+  function finish() { if (!done) { done = true; go(); } }
+  Promise.all(jobs).then(finish, finish);
+  setTimeout(finish, 2000);
 })();
 </script>
 </head>
