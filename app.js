@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206040315';
+var APP_BUILD = 'stock-research-20261206042002';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12112,44 +12112,44 @@ function wireBriefListen(scope) {
   var b = scope.querySelector('.brief-listen');
   if (b) b.addEventListener('click', briefSpeakToggle);
 }
-/* The briefing's loading state (Justin's call, 2026-12-05): no
- * explanatory paragraph -- the wait is shown as step lines in the
- * app's work-steps style, one ticking off after the next like
- * Claude's loading lines. The generation is a single server job,
- * so the steps advance on a reading-pace timer and the last one
- * stays active until the briefing lands. */
-var BRIEF_STEPS = [
+/* The briefing's loading state (Justin's spec, 2026-12-05, from
+ * his screen recording of Claude): ONE line at a time -- a small
+ * three-dot pulse, a single status line whose text REPLACES the
+ * previous one as the work moves on, a shimmer sweeping across
+ * the text, and a trailing chevron. No stacked list, no checks,
+ * no paragraph. The generation is a single server job, so the
+ * lines rotate on a reading-pace timer and the last one holds
+ * until the briefing lands. */
+var BRIEF_LINES = [
   'Reading what the company does',
   'Checking the value and safety scores',
   'Working out the projected return',
   'Looking for the risks and watch-outs',
   'Writing it up to be read aloud'
 ];
-var briefStepTimer = null;
-var briefStepIdx = 0;
-function briefStepsHtml() {
-  var rows = BRIEF_STEPS.map(function (label, i) {
-    var cls = i < briefStepIdx ? ' done' : (i === briefStepIdx ? ' active' : '');
-    return '<div class="ws-step' + cls + '"><span class="ws-ic">' + (i < briefStepIdx ? WS_CHECK_SVG : '') + '</span>' +
-      '<span class="ws-lb">' + label + '</span></div>';
-  }).join('');
-  return '<div class="ws-panel brief-steps"><div class="ws-title">Writing the company briefing</div>' + rows + '</div>';
+var briefLineTimer = null;
+var briefLineIdx = 0;
+function briefLineHtml() {
+  var label = BRIEF_LINES[briefLineIdx];
+  return '<div class="brief-line"><span class="brief-dots"><i></i><i></i><i></i></span>' +
+    '<span class="brief-line-t">' + esc(label) + '<span class="brief-line-shine" aria-hidden="true">' + esc(label) + '</span></span>' +
+    '<span class="brief-chev">\u203a</span></div>';
 }
-function briefStepsStart(zone) {
-  briefStepsStop();
-  briefStepIdx = 0;
-  zone.innerHTML = briefStepsHtml();
-  briefStepTimer = setInterval(function () {
+function briefLineStart(zone) {
+  briefLineStop();
+  briefLineIdx = 0;
+  zone.innerHTML = briefLineHtml();
+  briefLineTimer = setInterval(function () {
     var z = $('sc-brief-zone');
-    if (!z || !z.querySelector('.brief-steps')) { briefStepsStop(); return; }
-    if (briefStepIdx < BRIEF_STEPS.length - 1) {
-      briefStepIdx++;
-      z.innerHTML = briefStepsHtml();
+    if (!z || !z.querySelector('.brief-line')) { briefLineStop(); return; }
+    if (briefLineIdx < BRIEF_LINES.length - 1) {
+      briefLineIdx++;
+      z.innerHTML = briefLineHtml();
     }
-  }, 1600);
+  }, 2000);
 }
-function briefStepsStop() {
-  if (briefStepTimer) { clearInterval(briefStepTimer); briefStepTimer = null; }
+function briefLineStop() {
+  if (briefLineTimer) { clearInterval(briefLineTimer); briefLineTimer = null; }
 }
 
 async function loadBriefing(d) {
@@ -12164,7 +12164,7 @@ async function loadBriefing(d) {
     bindProLock(zone);
     return;
   }
-  briefStepsStart(zone);
+  briefLineStart(zone);
   try {
     var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
     var r = await fetch(BRIEF_URL, {
@@ -12173,7 +12173,7 @@ async function loadBriefing(d) {
       body: JSON.stringify({ ticker: d.ticker, u: uid, facts: briefFactsText(d) })
     });
     var j = await r.json();
-    briefStepsStop();
+    briefLineStop();
     var z = $('sc-brief-zone');
     if (!z || !lastStock || lastStock.ticker !== d.ticker) return;
     if (j && j.ok && j.text) {
@@ -12192,7 +12192,7 @@ async function loadBriefing(d) {
     briefSession = { T: d.ticker, speech: '' };
     z.innerHTML = '';
   } catch (e) {
-    briefStepsStop();
+    briefLineStop();
     var z2 = $('sc-brief-zone');
     if (z2) z2.innerHTML = '';
   }

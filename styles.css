@@ -872,6 +872,24 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .brief-sum { margin-top: 12px; }
 .brief-p { margin: 0 0 8px; line-height: 1.45; }
 .brief-p:last-child { margin-bottom: 0; }
+/* Briefing loading line (2026-12-05, modeled on Claude's loading
+ * line from Justin's screen recording): one shimmering status
+ * line at a time -- three pulsing dots, the line's text, and a
+ * trailing chevron. */
+.brief-line { display: flex; align-items: center; gap: 8px; padding: 16px 0 6px; }
+.brief-dots { display: inline-flex; gap: 3px; flex: none; }
+.brief-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); animation: brief-dot 1.2s ease-in-out infinite; }
+.brief-dots i:nth-child(2) { animation-delay: 0.18s; }
+.brief-dots i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes brief-dot { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.brief-line-t { position: relative; font-size: 15px; color: var(--muted); }
+.brief-line-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.9) 50%, transparent 65%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: brief-shimmer 1.8s linear infinite; pointer-events: none; }
+@keyframes brief-shimmer { from { background-position: 130% 0; } to { background-position: -90% 0; } }
+.brief-chev { font-size: 15px; color: var(--muted); flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  .brief-dots i { animation: none; opacity: 0.7; }
+  .brief-line-shine { display: none; }
+}
 .tx-sum { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; background: var(--elev); }
 .tx-sum-h { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
 .tx-sum-head { font-size: 15px; font-weight: 800; margin: 4px 0 6px; }
