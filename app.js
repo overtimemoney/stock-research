@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206161712';
+var APP_BUILD = 'stock-research-20261206162107';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12863,31 +12863,34 @@ async function renderPortfolio(doFetch) {
       x = Math.min(90.5, Math.max(9.5, x)); y = Math.min(93.5, Math.max(6.5, y));
       pills += '<span class="pf-pill" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%"><span class="pf-pill-dot" style="background:' + m.s.col + ';color:' + pfInk(m.s.col) + '">' + esc(m.s.initial) + (m.s.label !== 'Other' ? pfLogoImg(m.s.label) : '') + '</span>' + fmtNum(m.frac * 100, 0) + '%</span>';
     });
-    // Donut center = today's move (Justin's pick, 2026-10-26): the
-    // total value already headlines the card, so the center carries
-    // the day's dollar move (big) and its weighted % (label).
+    // Donut center = Overall score + expected return (Justin's
+    // move, 2026-12-06 -- they lived in a separate Outlook card
+    // until now; today's move went up beside the total value).
+    // pfRenderOutlook fills these (count-up included); the em
+    // dashes are the not-yet-scored state.
     var dayDol = null;
     rows.forEach(function (r) {
       if (!r.closed && isNum(r.val) && isNum(r.qt.dayChg)) dayDol = (dayDol || 0) + r.val * r.qt.dayChg / (100 + r.qt.dayChg);
     });
-    var center;
-    if (isNum(dayDol) && isNum(dayPct)) {
-      var dSign = dayDol > 0 ? '+' : (dayDol < 0 ? '\u2212' : '');
-      var dFill = dayDol > 0 ? 'var(--neon-up)' : (dayDol < 0 ? 'var(--neon-dn)' : 'var(--chart-val)');
-      center = '<text x="100" y="79" text-anchor="middle" class="pf-c-l">TODAY</text>' +
-        '<text x="100" y="107" text-anchor="middle" class="pf-c-v" style="fill:' + dFill + '">' + fmtPct(dayPct) + '</text>' +
-        '<text x="100" y="129" text-anchor="middle" class="pf-c-l">' + dSign + fmtMoney(Math.abs(dayDol), 0) + '</text>';
-    } else {
-      center = '<text x="100" y="92" text-anchor="middle" class="pf-c-l">TOTAL VALUE</text><text x="100" y="120" text-anchor="middle" class="pf-c-v">' + fmtMoney(totVal, 0) + '</text>';
-    }
+    var center = '<text x="100" y="70" text-anchor="middle" class="pf-c-l">SCORE</text>' +
+      '<text x="100" y="107" text-anchor="middle" class="pf-c-score" id="pf-c-score">\u2014</text>' +
+      '<text x="100" y="130" text-anchor="middle" class="pf-c-cagr" id="pf-c-cagr">\u2014</text>' +
+      '<text x="100" y="146" text-anchor="middle" class="pf-c-l">EXP. RETURN</text>';
     chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + circles + '</g>' + center + '</svg>' + pills + '</div><div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
   var totGain = totVal - totCost;
-  sumBox.innerHTML = '<div class="card"><div class="pf-sum-v">' + (anyPx ? fmtMoney(totVal, 0) : '\u2014') + '</div>' +
-    '<div class="wl-meta">Total value \u00b7 ' + rows.filter(function (r) { return !r.closed; }).length + ' holding' + (rows.filter(function (r) { return !r.closed; }).length === 1 ? '' : 's') + '</div>' +
+  var todayHtml = '';
+  if (isNum(dayDol) && isNum(dayPct)) {
+    var tdSign = dayDol > 0 ? '+' : (dayDol < 0 ? '\u2212' : '');
+    var tdCol = dayDol > 0 ? 'var(--neon-up)' : (dayDol < 0 ? 'var(--neon-dn)' : 'var(--chart-val)');
+    todayHtml = '<div class="pf-sum-today"><div class="pf-sum-tpct" style="color:' + tdCol + '">' + fmtPct(dayPct) + '</div>' +
+      '<div class="wl-meta">' + tdSign + fmtMoney(Math.abs(dayDol), 0) + ' today</div></div>';
+  }
+  sumBox.innerHTML = '<div class="card"><div class="pf-sum-top"><div><div class="pf-sum-v">' + (anyPx ? fmtMoney(totVal, 0) : '\u2014') + '</div>' +
+    '<div class="wl-meta">Total value \u00b7 ' + rows.filter(function (r) { return !r.closed; }).length + ' holding' + (rows.filter(function (r) { return !r.closed; }).length === 1 ? '' : 's') + '</div></div>' + todayHtml + '</div>' +
     '<div class="pf-sum-row"><span>Est. dividends <b>' + fmtMoney(totInc, 0) + '/yr</b>' + (isNum(yld) ? ' \u00b7 ' + fmtNum(yld, 2) + '% yield' : '') + '</span>' +
-    '</div>' + chartHtml + '</div>';
+    '</div>' + chartHtml + (chartHtml ? '<div class="wl-meta pf-c-note" id="pf-c-note"></div>' : '') + '</div>';
   var popEl = sumBox.querySelector('.pf-pop');
   var circEls = sumBox.querySelectorAll('[data-slice]');
   circEls.forEach(function (c) {
@@ -13066,28 +13069,29 @@ function pfCountUp(el, from, to, fmt) {
   requestAnimationFrame(step);
 }
 function pfRenderOutlook() {
-  var sumBox = $('pf-summary');
-  if (!sumBox) return;
-  var box = $('pf-outlook');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'pf-outlook';
-    sumBox.appendChild(box);
-  }
+  var scoreEl = $('pf-c-score'), cagrEl = $('pf-c-cagr'), noteEl = $('pf-c-note');
+  if (!scoreEl || !cagrEl) return;
   var o = pfOutlookCompute();
-  if (!o.totN) { box.innerHTML = ''; pfOutlookShown = { score: null, cagr: null }; return; }
-  if (!isNum(o.score) && !isNum(o.cagr)) {
-    box.innerHTML = '<div class="card pf-outlook"><div class="pf-outlook-t">Portfolio outlook</div>' +
-      '<div class="wl-meta" style="margin-top:6px">Scoring your holdings\u2026</div></div>';
+  if (!o.totN) {
+    scoreEl.textContent = '\u2014'; cagrEl.textContent = '\u2014';
+    if (noteEl) noteEl.textContent = '';
+    pfOutlookShown = { score: null, cagr: null };
     return;
   }
-  var C = 2 * Math.PI * 30;
+  if (!isNum(o.score) && !isNum(o.cagr)) {
+    scoreEl.textContent = '\u2014'; cagrEl.textContent = '\u2014';
+    if (noteEl) noteEl.textContent = 'Scoring your holdings\u2026';
+    return;
+  }
   var sCol = isNum(o.score) ? scoreRgb(o.score) : null;
-  var sCss = sCol ? 'rgb(' + sCol.join(',') + ')' : 'var(--muted)';
+  scoreEl.style.fill = sCol ? 'rgb(' + sCol.join(',') + ')' : 'var(--muted)';
+  cagrEl.style.fill = isNum(o.cagr) ? (o.cagr >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') : 'var(--muted)';
   var fromScore = isNum(pfOutlookShown.score) ? pfOutlookShown.score : 0;
   var fromCagr = isNum(pfOutlookShown.cagr) ? pfOutlookShown.cagr : 0;
-  var fromFrac = isNum(pfOutlookShown.score) ? Math.max(0, Math.min(100, pfOutlookShown.score)) / 100 : 0;
-  var toFrac = isNum(o.score) ? Math.max(0, Math.min(100, o.score)) / 100 : 0;
+  if (isNum(o.score)) pfCountUp(scoreEl, fromScore, o.score, function (v) { return String(Math.round(v)); });
+  else scoreEl.textContent = '\u2014';
+  if (isNum(o.cagr)) pfCountUp(cagrEl, fromCagr, o.cagr, pfFmtCagr);
+  else cagrEl.textContent = '\u2014';
   var note = 'Weighted by holding size';
   if (o.sN < o.totN || o.cN < o.totN) {
     var bits = [];
@@ -13095,25 +13099,7 @@ function pfRenderOutlook() {
     if (o.cN < o.totN) bits.push('return covers ' + o.cN + ' of ' + o.totN + ' (' + fmtNum(o.cCov, 0) + '% of value)');
     if (bits.length) note += ' \u00b7 ' + bits.join(' \u00b7 ');
   }
-  box.innerHTML = '<div class="card pf-outlook"><div class="pf-outlook-t">Portfolio outlook</div>' +
-    '<div class="pf-outlook-main">' +
-    '<div class="pf-ring-col"><div class="pf-ring"><svg viewBox="0 0 76 76">' +
-    '<circle class="pf-ring-bg" cx="38" cy="38" r="30"/>' +
-    '<circle class="pf-ring-fg" id="pf-ring-fg" cx="38" cy="38" r="30" stroke="' + sCss + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - fromFrac)).toFixed(1) + '"/>' +
-    '</svg><div class="pf-ring-v" id="pf-outlook-score" style="color:' + sCss + '">' + (isNum(o.score) ? String(Math.round(fromScore)) : '\u2014') + '</div></div>' +
-    '<div class="pf-outlook-lab">Score</div></div>' +
-    '<div class="pf-outlook-side"><div class="pf-outlook-lab">Expected return</div>' +
-    '<div class="pf-outlook-cagr" id="pf-outlook-cagr" style="color:' + (isNum(o.cagr) ? (o.cagr >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') : 'var(--muted)') + '">' + (isNum(o.cagr) ? pfFmtCagr(fromCagr) : '\u2014') + '</div>' +
-    '<div class="pf-outlook-lab">per year</div></div>' +
-    '</div><div class="wl-meta pf-outlook-note">' + esc(note) + '</div></div>';
-  var ring = $('pf-ring-fg');
-  if (ring && isNum(o.score)) {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { ring.style.strokeDashoffset = (C * (1 - toFrac)).toFixed(1); });
-    });
-  }
-  if (isNum(o.score)) pfCountUp($('pf-outlook-score'), fromScore, o.score, function (v) { return String(Math.round(v)); });
-  if (isNum(o.cagr)) pfCountUp($('pf-outlook-cagr'), fromCagr, o.cagr, pfFmtCagr);
+  if (noteEl) noteEl.textContent = note;
   pfOutlookShown = { score: o.score, cagr: o.cagr };
 }
 async function pfOutlookKick() {
@@ -13137,7 +13123,7 @@ async function pfOutlookKick() {
   }
   await Promise.all([worker(), worker()]);
   pfOutlookRunning = false;
-  if ($('pf-outlook')) pfRenderOutlook();
+  pfRenderOutlook();
   if (pfSortMode() !== 'weight' && document.querySelector('#tab-portfolio.active')) renderPortfolio(false);
 }
 /* Score a just-added holding right away (Justin's ask, 2026-12-05):
@@ -13150,7 +13136,7 @@ async function pfScoreNewPosition(T) {
   try { wlCagrSync(); } catch (e) {}
   try { wlStoreValuation(T, await fetchWlValuation(T)); } catch (e) {}
   try { await fetchWlProjCagr(T); } catch (e) {}
-  if ($('pf-outlook')) pfRenderOutlook();
+  pfRenderOutlook();
 }
 
 /* ============================== portfolio vs S&P 500 ============================== */
