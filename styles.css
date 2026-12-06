@@ -869,6 +869,9 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .more-lock .btn-ghost { margin-top: 8px; }
 .pro-inc { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 16px; }
 .pro-inc-t { font-weight: 800; font-size: 15px; margin-bottom: 2px; }
+.brief-sum { margin-top: 12px; }
+.brief-p { margin: 0 0 8px; line-height: 1.45; }
+.brief-p:last-child { margin-bottom: 0; }
 .tx-sum { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; background: var(--elev); }
 .tx-sum-h { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
 .tx-sum-head { font-size: 15px; font-weight: 800; margin: 4px 0 6px; }

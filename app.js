@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261205183531';
+var APP_BUILD = 'stock-research-20261206013549';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4037,6 +4037,7 @@ var BIZ_URL = 'https://api.mispricedstocks.app/bizmodel';
 var TX_URL = 'https://api.mispricedstocks.app/av-transcript';
 var TXSUM_URL = 'https://api.mispricedstocks.app/tx-summary';
 var FILSUM_URL = 'https://api.mispricedstocks.app/filing-summary';
+var BRIEF_URL = 'https://api.mispricedstocks.app/briefing';
 var PRO_CHECK_URL = 'https://api.mispricedstocks.app/pro-check';
 var PRO_KEY = 'sr_pro_v1';
 function srPro() { var p = lsGet(PRO_KEY, null); return !!(p && p.pro); }
@@ -4608,6 +4609,7 @@ function renderScorecard(d) {
     html += '<div class="sc-about' + (abLong ? ' clamp' : '') + '" id="sc-about">' + esc(d.about) + '</div>';
     if (abLong) html += '<button type="button" class="sc-about-btn" data-about-toggle aria-expanded="false">Read more</button>';
   }
+  html += '<div id="sc-brief-zone"></div>';
   html += moreBlockHtml(d);
   html += earnLineHtml(d);
 
@@ -4812,6 +4814,7 @@ function renderScorecard(d) {
   $('score-empty').style.display = 'none';
   projStripFill('sc-proj', d.ticker);
   overallFill('sc-overall-v', d);
+  loadBriefing(d);
   loadStockNews('sc', d.ticker);
   bindEpsChart(d);
   loadTxSection(d);
@@ -11966,6 +11969,148 @@ async function loadFilSummary(T) {
     z.innerHTML = '';
   } catch (e) {
     var z2 = $('fil-sum-zone');
+    if (z2) z2.innerHTML = '';
+  }
+}
+
+/* Company briefing (Justin's ask, 2026-12-05): every important
+ * point about the stock -- what it does, how the business is doing,
+ * the scores and why, the outlook, the risks, anything timely --
+ * written by the Worker as spoken prose and read aloud by the
+ * phone's own speech, like the earnings-call summary's Listen. The
+ * app sends a fact sheet built from the data already on screen; the
+ * Worker may only use those facts. Pro-only like the other written
+ * outputs: a Pro first view generates it, then the Worker's 24h
+ * cache serves it; everyone else gets the lock row, and when no
+ * briefing can be had the block quietly removes itself. */
+var briefSession = { T: null, speech: '' };
+var briefSpeechOn = false;
+
+function briefLockHtml() {
+  return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Company briefing</span>' +
+    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+}
+function briefHtml(j) {
+  var listen = ('speechSynthesis' in window) ? '<button type="button" class="btn-ghost brief-listen">Listen</button>' : '';
+  return '<div class="tx-sum brief-sum"><div class="tx-sum-h"><span>Company briefing</span>' + listen + '</div>' +
+    (j.paras || []).map(function (p) { return '<p class="brief-p">' + esc(p) + '</p>'; }).join('') + '</div>';
+}
+function briefFactsText(d) {
+  var L = [];
+  L.push('Company: ' + (d.companyName || d.ticker) + ' (' + d.ticker + ')' + (d.sector ? ', ' + d.sector : '') + (d.industry ? ' / ' + d.industry : ''));
+  if (d.about) L.push('About: ' + String(d.about).slice(0, 600));
+  if (d.bizSegs && d.bizSegs.length) {
+    L.push('Revenue mix: ' + d.bizSegs.slice(0, 5).map(function (s) { return s.name + ' ' + fmtNum(s.pct, 0) + ' percent'; }).join(', '));
+  }
+  if (isNum(d.price)) {
+    var mline = 'Share price: ' + fmtMoney(d.price);
+    if (isNum(d.marketCap)) mline += '. Market cap: ' + fmtCap(d.marketCap);
+    if (isNum(d.pctBelowHigh) && d.pctBelowHigh > 0) mline += '. The stock trades ' + fmtNum(d.pctBelowHigh, 0) + ' percent below its 52-week high';
+    L.push(mline + '.');
+  }
+  var sc = scoreStock(d, STD_W), rk = riskScore(d, STD_W);
+  var cc = overallCachedCagr(d.ticker, d.price);
+  var ov = overallScore(d, cc.cagr);
+  if (sc.score != null) L.push('Value score: ' + sc.score + ' out of 100 (verdict: ' + sc.verdict + ').');
+  if (rk.score != null) L.push('Safety score: ' + (100 - rk.score) + ' out of 100 (higher means safer).');
+  if (ov != null) L.push('Overall score: ' + ov + ' out of 100.');
+  function drivers(factors, label) {
+    var fs = (factors || []).filter(function (f) { return f.max > 0; }).slice().sort(function (a, b) { return (b.pts / b.max) - (a.pts / a.max); });
+    if (!fs.length) return;
+    var fmtF = function (f) { return f.name + ' (' + f.display + ', ' + f.pts + ' of ' + f.max + ' points)'; };
+    var line = label + ' score, strongest factors: ' + fs.slice(0, 2).map(fmtF).join('; ');
+    var weak = fs.slice(2).filter(function (f) { return (f.pts / f.max) < 0.5; }).slice(-2);
+    if (weak.length) line += '. Weakest: ' + weak.map(fmtF).join('; ');
+    L.push(line + '.');
+  }
+  drivers(sc.factors, 'Value');
+  drivers(rk.factors, 'Safety');
+  var fin = [];
+  if (isNum(d.profitMargin)) fin.push('profit margin ' + fmtNum(d.profitMargin, 1) + ' percent');
+  if (isNum(d.grossMargin)) fin.push('gross margin ' + fmtNum(d.grossMargin, 1) + ' percent');
+  if (isNum(d.epsGrowthNextY)) fin.push('earnings expected to grow ' + fmtNum(d.epsGrowthNextY, 0) + ' percent next year');
+  if (isNum(d.debtEq)) fin.push('debt to equity ' + fmtNum(d.debtEq, 2));
+  if (isNum(d.beta)) fin.push('beta ' + fmtNum(d.beta, 2));
+  if (fin.length) L.push('Key figures: ' + fin.join(', ') + '.');
+  if (isNum(d.epsTTM)) L.push('Earnings per share over the last twelve months: $' + fmtNum(d.epsTTM, 2) + '.');
+  var fc = (d.epsForecasts || []).filter(function (r) { return r && isNum(r.eps); }).slice(0, 4);
+  if (fc.length) {
+    L.push('Analyst earnings forecasts: ' + fc.map(function (r) {
+      return 'fiscal ' + r.fiscalEnd + ' $' + fmtNum(r.eps, 2) + (isNum(r.n) && r.n > 0 ? ' (' + r.n + ' analysts)' : '');
+    }).join(', ') + '.');
+  }
+  var cagr = isNum(cc.cagr) ? cc.cagr : wlProjectCagr(d);
+  if (isNum(cagr)) L.push('Projection: at today\'s price the app\'s base case works out to about ' + fmtNum(cagr, 1) + ' percent a year over the next four years, dividends reinvested.');
+  var flags = flagsFor(d);
+  if (flags.length) L.push('Watch-outs: ' + flags.map(function (f) { return f.name + ' -- ' + f.why; }).join(' '));
+  if (isNum(d.divYield) && d.divYield > 0) L.push('Dividend yield: ' + fmtNum(d.divYield, 2) + ' percent a year.');
+  if (d.earnNext) L.push('Next earnings report date: ' + d.earnNext + '.');
+  return L.join('\n');
+}
+function briefResetSpeakUi() {
+  briefSpeechOn = false;
+  var b = document.querySelector('.brief-listen');
+  if (b) b.textContent = 'Listen';
+}
+function briefStopSpeak() {
+  if (srSpeakSess && srSpeakSess.owner === 'brief') { srSpeakStop(); return; }
+  briefResetSpeakUi();
+}
+function briefSpeakToggle() {
+  if (!('speechSynthesis' in window)) return;
+  if (briefSpeechOn) { briefStopSpeak(); return; }
+  if (!briefSession.speech) return;
+  if (srSpeakStart('brief', briefSession.speech, briefResetSpeakUi)) {
+    briefSpeechOn = true;
+    var b = document.querySelector('.brief-listen');
+    if (b) b.textContent = 'Stop';
+  }
+}
+function wireBriefListen(scope) {
+  if (!scope) return;
+  var b = scope.querySelector('.brief-listen');
+  if (b) b.addEventListener('click', briefSpeakToggle);
+}
+async function loadBriefing(d) {
+  var zone = $('sc-brief-zone');
+  if (!zone) return;
+  var cached = lsGet(PRO_KEY, null);
+  if (!cached) { await refreshProStatus(); zone = $('sc-brief-zone'); if (!zone) return; }
+  if (!lastStock || lastStock.ticker !== d.ticker) return;
+  if (!srPro()) {
+    briefSession = { T: d.ticker, speech: '' };
+    zone.innerHTML = briefLockHtml();
+    bindProLock(zone);
+    return;
+  }
+  zone.innerHTML = workNoteHtml('Writing the company briefing', 'Pulling the whole picture together -- what it does, the scores and why, the outlook and the risks -- as one listen. The first write can take up to a minute.') + sklLinesHtml(3);
+  try {
+    var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
+    var r = await fetch(BRIEF_URL, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
+      body: JSON.stringify({ ticker: d.ticker, u: uid, facts: briefFactsText(d) })
+    });
+    var j = await r.json();
+    var z = $('sc-brief-zone');
+    if (!z || !lastStock || lastStock.ticker !== d.ticker) return;
+    if (j && j.ok && j.text) {
+      briefSession = { T: d.ticker, speech: j.text };
+      z.innerHTML = briefHtml(j);
+      wireBriefListen(z);
+      return;
+    }
+    if (j && j.locked) {
+      lsSet(PRO_KEY, { pro: false, ts: Date.now() });
+      briefSession = { T: d.ticker, speech: '' };
+      z.innerHTML = briefLockHtml();
+      bindProLock(z);
+      return;
+    }
+    briefSession = { T: d.ticker, speech: '' };
+    z.innerHTML = '';
+  } catch (e) {
+    var z2 = $('sc-brief-zone');
     if (z2) z2.innerHTML = '';
   }
 }
