@@ -1559,10 +1559,11 @@ select { min-height: 48px; }
 /* Settings stack nav (2026-11-26): root rows + drill-in panels. */
 #tab-settings [hidden] { display: none !important; }
 .set-list { display: flex; flex-direction: column; gap: 10px; }
-.set-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 12px 14px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.set-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 12px 14px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+.set-row .ico { flex: none; }
 a.set-row { text-decoration: none; }
 .set-row:active { transform: scale(.99); }
-.set-row .set-val { margin-left: auto; color: var(--muted); font-size: 15px; font-weight: 500; }
+.set-row .set-val { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; font-weight: 500; }
 .set-row .set-chev { margin-left: auto; color: var(--muted); flex: none; }
 .set-row .set-val + .set-chev { margin-left: 0; }
 .set-panel-head { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; }
