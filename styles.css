@@ -1081,7 +1081,10 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .cal-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .cal-bar-fill { height: 100%; width: 50%; border-radius: 99px; background: var(--gold); transition: width .45s ease; }
 .cal-step-label { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-.cal-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: clamp(24px, 9vh, 88px); }
+/* Questions sit at the TOP of the screen (Justin, 2026-12-06):
+ * the calibration pages and the quiz question pages drop the
+ * shared clamp() float and start right under the progress bar. */
+.cal-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 10px; }
 .cal-page[hidden] { display: none; }
 .cal-q { margin-bottom: 20px; }
 .cal-opts { display: flex; flex-direction: column; gap: 10px; }
@@ -1109,6 +1112,7 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
  * it has no void to distribute. */
 .ob-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: clamp(24px, 9vh, 88px); }
 #ob-page-final { padding-top: 0; }
+#ob-page-q1, #ob-page-q2 { padding-top: 10px; }
 .ob-page[hidden] { display: none; }
 .ob-page-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; }
 /* Raised onto the shared button anchor (--cta-bottom, see :root):
