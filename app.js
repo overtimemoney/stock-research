@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206155216';
+var APP_BUILD = 'stock-research-20261206160313';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12221,7 +12221,7 @@ function pkOpen(cfg) {
   ov.querySelector('.pk-title').textContent = cfg.title || 'Choose';
   var box = ov.querySelector('.pk-opts');
   box.innerHTML = cfg.options.map(function (o) {
-    return '<button type="button" class="pk-opt" data-pk-v="' + esc(o.v) + '"><span>' + esc(o.label) + '</span>' +
+    return '<button type="button" class="pk-opt' + (o.danger ? ' danger' : '') + '" data-pk-v="' + esc(o.v) + '"><span>' + esc(o.label) + '</span>' +
       (o.v === cfg.value ? '<span class="pk-check">\u2713</span>' : '') + '</button>';
   }).join('');
   box.querySelectorAll('[data-pk-v]').forEach(function (b) {
@@ -12625,9 +12625,7 @@ async function renderPortfolio(doFetch) {
         pfKv('Dividends', p.drip ? 'Reinvested (DRIP)' : 'Paid as cash') +
         (isNum(r.inc) ? pfKv('Est. dividend income', '\u2248 ' + fmtMoney(r.inc, 0) + '/yr') : '') +
         (p.drip && isNum(r.inc) && isNum(r.px) && r.px > 0 ? pfKv('DRIP buys', '\u2248 ' + fmtShares(r.inc / r.px) + ' shares/yr') : '') +
-        '<div class="wl-actions"><button class="link-btn" data-pf-research="' + esc(p.ticker) + '">Research</button>' +
-        '<button class="link-btn" data-pf-edit="' + esc(p.ticker) + '">Edit</button>' +
-        '<button class="link-btn danger" data-pf-del="' + esc(p.ticker) + '">Remove</button></div>' +
+        '<div class="wl-actions"><button type="button" class="pf-dots" data-pf-menu="' + esc(p.ticker) + '" aria-label="Actions for ' + esc(p.ticker) + '">\u2022\u2022\u2022</button></div>' +
       '</div>';
     }
     rowH += '</div>';
@@ -12757,29 +12755,19 @@ async function renderPortfolio(doFetch) {
       renderPortfolio(false);
     });
   });
-  document.querySelectorAll('[data-pf-research]').forEach(function (b) {
-    b.addEventListener('click', function () { navPush(); switchTab('scorecard'); $('search-input').value = b.getAttribute('data-pf-research'); runSearch(b.getAttribute('data-pf-research')); });
-  });
-  document.querySelectorAll('[data-pf-del]').forEach(function (b) {
+  document.querySelectorAll('[data-pf-menu]').forEach(function (b) {
     b.addEventListener('click', function () {
-      setPortfolio(getPortfolio().filter(function (x) { return x.ticker !== b.getAttribute('data-pf-del'); }));
-      renderPortfolio(false);
-    });
-  });
-  document.querySelectorAll('[data-pf-edit]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var T = b.getAttribute('data-pf-edit');
-      var pf = getPortfolio();
-      var pos = pf.filter(function (x) { return x.ticker === T; })[0];
-      if (!pos) return;
-      var s = window.prompt('How many shares of ' + T + ' do you own?', pos.shares);
-      if (s === null) return;
-      var ns = parseFloat(s);
-      if (isNum(ns) && ns >= 0) pos.shares = ns;
-      var dr = window.prompt('Are dividends reinvested for ' + T + '? Type yes or no:', pos.drip ? 'yes' : 'no');
-      if (dr !== null) pos.drip = /^y/i.test(String(dr).trim());
-      setPortfolio(pf);
-      renderPortfolio(false);
+      var T = b.getAttribute('data-pf-menu');
+      pkOpen({
+        title: T,
+        options: [{ v: 'research', label: 'Research' }, { v: 'edit', label: 'Edit' }, { v: 'del', label: 'Remove', danger: true }],
+        value: null,
+        onPick: function (v) {
+          if (v === 'research') { navPush(); switchTab('scorecard'); $('search-input').value = T; runSearch(T); }
+          else if (v === 'edit') { pfEditHolding(T); }
+          else if (v === 'del') { setPortfolio(getPortfolio().filter(function (x) { return x.ticker !== T; })); renderPortfolio(false); }
+        }
+      });
     });
   });
   pfRenderOutlook();
@@ -12802,6 +12790,19 @@ async function renderPortfolio(doFetch) {
 var pfOutlookShown = { score: null, cagr: null };
 var pfOutlookRunning = false;
 var PF_DISP_KEY = 'sr_pf_display_v1';
+function pfEditHolding(T) {
+  var pf = getPortfolio();
+  var pos = pf.filter(function (x) { return x.ticker === T; })[0];
+  if (!pos) return;
+  var s = window.prompt('How many shares of ' + T + ' do you own?', pos.shares);
+  if (s === null) return;
+  var ns = parseFloat(s);
+  if (isNum(ns) && ns >= 0) pos.shares = ns;
+  var dr = window.prompt('Are dividends reinvested for ' + T + '? Type yes or no:', pos.drip ? 'yes' : 'no');
+  if (dr !== null) pos.drip = /^y/i.test(String(dr).trim());
+  setPortfolio(pf);
+  renderPortfolio(false);
+}
 function pfDisplayMode() {
   var m = lsGet(PF_DISP_KEY, 'dollars');
   return (m === 'cost' || m === 'weight' || m === 'score' || m === 'cagr') ? m : 'dollars';
@@ -12812,7 +12813,7 @@ function pfDisplayMode() {
  * the row carries that number alone, Robinhood-style. */
 function pfDispFigure(r, frac) {
   var m = pfDisplayMode();
-  if (m === 'cost') return { txt: isNum(r.px) ? fmtMoney(r.px) + '/share' : '\u2014', col: null };
+  if (m === 'cost') return { txt: isNum(r.px) ? fmtMoney(r.px) : '\u2014', col: null };
   if (m === 'weight') return { txt: isNum(frac) ? fmtNum(frac, 1) + '%' : '\u2014', col: null };
   if (m === 'score') return { txt: isNum(r.mScore) ? String(r.mScore) : '\u2014', col: isNum(r.mScore) ? 'rgb(' + scoreRgb(r.mScore).join(',') + ')' : null };
   if (m === 'cagr') return { txt: isNum(r.cagr) ? pfFmtCagr(r.cagr) : '\u2014', col: isNum(r.cagr) ? (r.cagr >= 0 ? 'var(--neon-up)' : 'var(--neon-dn)') : null };

@@ -887,6 +887,8 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .pk-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; border-top: 1px solid var(--row-line); color: var(--text); font: inherit; font-size: 15px; padding: 15px 2px; cursor: pointer; text-align: left; }
 .pk-opt:first-child { border-top: 0; }
 .pk-check { color: var(--gold); font-weight: 800; }
+.pk-opt.danger { color: var(--bad); }
+.pf-dots { background: none; border: 0; color: var(--muted); font-size: 15px; letter-spacing: 2px; padding: 6px 8px; cursor: pointer; }
 [data-pf-disp] { cursor: pointer; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 .brief-p { margin: 0 0 8px; line-height: 1.45; }
