@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206171943';
+var APP_BUILD = 'stock-research-20261206172347';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11036,41 +11036,83 @@ function showUndoToast(msg, onUndo) {
  * and the drag animates transform (Liu) throughout. The close goes
  * through the sheet's own backdrop-click path, so any promise or
  * cleanup tied to closing (the share-amount sheet resolves on
- * cancel) still runs exactly as a backdrop tap would run it. */
+ * cancel) still runs exactly as a backdrop tap would run it.
+ * Extended to every bottom card (Justin's call, 2026-12-06): the
+ * option picker (.pk-sheet) and the floating reader cards (tx /
+ * statements / holders / Pro) take the same drag as the .pf-sheet
+ * family. Scrollable sheets engage only at the top of their
+ * scroll, and a mostly-horizontal gesture stays with the
+ * swipe-back handler below. Onboarding and trial overlays are
+ * deliberately not cards and stay put. */
 function bindSheetSwipe() {
   var drag = null;
+  function sheetOf(t) {
+    if (!t || !t.closest) return null;
+    return t.closest('.pf-sheet, .pk-sheet, #tx-sheet, #stmt-sheet, #holders-sheet, #pro-sheet');
+  }
+  function closeSheet(sheet) {
+    if (sheet.classList.contains('pk-sheet')) {
+      if (typeof pkClose === 'function') pkClose();
+      return;
+    }
+    var bg = sheet.closest('.pf-sheet-bg');
+    if (bg) {
+      bg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      if (bg.parentNode && !bg.hidden) {
+        if (bg.id) bg.hidden = true;
+        else bg.parentNode.removeChild(bg);
+      }
+      return;
+    }
+    var x = sheet.querySelector('button.qm-x');
+    if (x) { x.click(); return; }
+    if (sheet.parentElement) sheet.parentElement.hidden = true;
+  }
+  function springBack(sheet) {
+    sheet.style.transition = 'transform .22s var(--ease-out)';
+    sheet.style.transform = '';
+    setTimeout(function () { sheet.style.transition = ''; }, 240);
+  }
   document.addEventListener('touchstart', function (e) {
-    var sheet = (e.target && e.target.closest) ? e.target.closest('.pf-sheet') : null;
-    if (!sheet || e.target.closest('input, textarea, select, button, a')) { drag = null; return; }
-    drag = { sheet: sheet, startY: e.touches[0].clientY, dy: 0 };
-    sheet.style.transition = 'none';
+    var sheet = sheetOf(e.target);
+    if (!sheet || sheet.closest('[hidden]') || e.target.closest('input, textarea, select, button, a')) { drag = null; return; }
+    drag = { sheet: sheet, startX: e.touches[0].clientX, startY: e.touches[0].clientY, dy: 0, live: false };
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     if (!drag) return;
-    drag.dy = Math.max(0, e.touches[0].clientY - drag.startY);
+    var dx = e.touches[0].clientX - drag.startX;
+    var dy = e.touches[0].clientY - drag.startY;
+    if (!drag.live) {
+      /* Direction vote, the chart-scrub pattern: engage only on a
+       * clearly downward, mostly-vertical pull while the sheet is
+       * at the top of its own scroll. Anything else -- a horizontal
+       * swipe-back, an upward scroll -- kills the drag untouched. */
+      if (dy < 8 || dy < Math.abs(dx) * 1.2 || drag.sheet.scrollTop > 0) {
+        if (dy < -8 || Math.abs(dx) > 24) drag = null;
+        return;
+      }
+      drag.live = true;
+      drag.sheet.style.transition = 'none';
+    }
+    if (drag.sheet.scrollTop > 0) { var s0 = drag.sheet; drag = null; springBack(s0); return; }
+    drag.dy = Math.max(0, dy);
     if (drag.dy > 0) { e.preventDefault(); drag.sheet.style.transform = 'translateY(' + drag.dy + 'px)'; }
   }, { passive: false });
   document.addEventListener('touchend', function () {
     if (!drag) return;
-    var sheet = drag.sheet, dy = drag.dy;
+    var sheet = drag.sheet, dy = drag.dy, live = drag.live;
     drag = null;
-    var bg = sheet.closest('.pf-sheet-bg');
-    if (dy > 90 && bg) {
+    if (!live) { sheet.style.transition = ''; sheet.style.transform = ''; return; }
+    if (dy > 90) {
       sheet.style.transition = 'transform .22s ease-in';
       sheet.style.transform = 'translateY(110%)';
       setTimeout(function () {
         sheet.style.transition = '';
         sheet.style.transform = '';
-        bg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        if (bg.parentNode && !bg.hidden) {
-          if (bg.id) bg.hidden = true;
-          else bg.parentNode.removeChild(bg);
-        }
+        closeSheet(sheet);
       }, 230);
     } else {
-      sheet.style.transition = 'transform .22s var(--ease-out)';
-      sheet.style.transform = '';
-      setTimeout(function () { sheet.style.transition = ''; }, 240);
+      springBack(sheet);
     }
   });
 }
