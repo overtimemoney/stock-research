@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206184549';
+var APP_BUILD = 'stock-research-20261206191832';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4762,6 +4762,31 @@ function overallFill(id, d) {
   fetchWlProjCagr(d.ticker).then(done).catch(function () {});
 }
 
+/* Verdict headline fit (2026-12-06, Justin: "Make the value line one
+ * line"): the verdict word never wraps. Measured fit — step down from
+ * the 28px display size until the word fits the card's inner width,
+ * floor 14px. Short verdicts measure in under the limit and keep 28px
+ * untouched. Covers BOTH verdict cards (Valuation verdict + Safety
+ * score — same component, same wrap risk) in both surfaces that render
+ * them (scorecard + watchlist overview). */
+function fitVerdictWords(root) {
+  if (!root || !root.querySelectorAll) return;
+  var words = root.querySelectorAll('.verdict .v-word');
+  for (var i = 0; i < words.length; i++) {
+    var w = words[i];
+    var card = w.closest ? w.closest('.verdict') : null;
+    if (!card) continue;
+    w.style.fontSize = '';
+    var avail = card.clientWidth - 32; /* .verdict padding: 16px a side */
+    if (avail <= 0) continue;
+    var size = 28;
+    while (size > 14 && w.scrollWidth > avail) {
+      size -= 1;
+      w.style.fontSize = size + 'px';
+    }
+  }
+}
+
 function renderScorecard(d) {
   lastStock = d;
   var sc = scoreStock(d);
@@ -4981,6 +5006,7 @@ function renderScorecard(d) {
     '. Figures can differ slightly between sources and from your broker. Research tool, not financial advice.</p>';
   html += '</div>';
   $('score-result').innerHTML = html;
+  fitVerdictWords($('score-result'));
   $('score-empty').style.display = 'none';
   projStripFill('sc-proj', d.ticker);
   overallFill('sc-overall-v', d);
@@ -11369,6 +11395,7 @@ function openOverview(T) {
   var hit = cache[T];
   if (hit && hit.data) {
     body.innerHTML = renderOverview(hit.data, item);
+    fitVerdictWords(body);
     wireOverviewActions(hit.data);
   } else {
     body.innerHTML = '<div class="card">' + scSkeletonHtml() + '</div>';
@@ -11376,6 +11403,7 @@ function openOverview(T) {
   fetchStock(T).then(function (d) {
     if (ovTicker !== T) return;
     body.innerHTML = renderOverview(d, item);
+    fitVerdictWords(body);
     wireOverviewActions(d);
   }).catch(function (e) {
     if (ovTicker !== T || (hit && hit.data)) return;
