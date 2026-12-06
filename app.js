@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206043433';
+var APP_BUILD = 'stock-research-20261206055231';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12191,7 +12191,26 @@ function briefLineStop() {
   if (briefLineTimer) { clearInterval(briefLineTimer); briefLineTimer = null; }
 }
 
+var briefInFlight = {};
 async function loadBriefing(d) {
+  var zone = $('sc-brief-zone');
+  if (!zone) return;
+  /* Never fire on the fast-stage partial render (found 2026-12-06):
+   * its scores are preliminary, so a request from it generated the
+   * briefing from half-loaded facts AND stored a preliminary basis
+   * -- the real scores then tripped the 5% rule on the very next
+   * paint, regenerating the numbers segment and making the cache
+   * look broken. The complete render follows within seconds and
+   * makes the one real request; until then the zone just shows
+   * the loading line. One in-flight request per ticker, shared by
+   * any render that arrives while it runs. */
+  if (d.partial) { briefLineStart(zone); return; }
+  if (briefInFlight[d.ticker]) return briefInFlight[d.ticker];
+  var p = loadBriefingReal(d);
+  briefInFlight[d.ticker] = p;
+  try { await p; } finally { delete briefInFlight[d.ticker]; }
+}
+async function loadBriefingReal(d) {
   var zone = $('sc-brief-zone');
   if (!zone) return;
   var cached = lsGet(PRO_KEY, null);
