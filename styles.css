@@ -69,12 +69,13 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
    * fixed pieces — so the positions can't drift apart. */
   --cta-bottom: 98px;
   /* Welcome only: the stack rendered under GET STARTED — actions
-   * gap 6 + sign-in row 40 + beta margin-top 10 + beta text 31.9
-   * (two lines at the reference widths) = 87.9 ≈ 88. .gs-inner's
-   * bottom padding is the anchor minus this stack, which works out
-   * to the page's original 10px: the welcome page does not move,
-   * its button is on the anchor by construction. */
-  --gs-under-btn: 88px;
+   * gap 6 + sign-in row 41 = 47. (Until 2026-12-06 a beta line sat
+   * under the buttons — margin-top 10 + text 31.9 — and this was
+   * 88; Justin had the grey text removed, so the stack shrank and
+   * the padding absorbs the difference.) .gs-inner's bottom
+   * padding is the anchor minus this stack: the welcome page does
+   * not move, its button is on the anchor by construction. */
+  --gs-under-btn: 47px;
 }
 :root[data-theme="dark"] {
   --ink: #f4efe3;
@@ -257,7 +258,7 @@ label input, label textarea { margin-top: 5px; font-weight: 500; }
 .sc-price { text-align: right; }
 .sc-price .p { font-size: 28px; font-weight: 900; }
 .sc-price .chg { font-size: 15px; font-weight: 800; }
-.sc-head-r { display: flex; align-items: flex-start; gap: 16px; margin-left: auto; }
+.sc-head-r { display: flex; align-items: flex-start; gap: 16px; margin-left: auto; flex: 1 1 auto; justify-content: space-between; }
 .sc-est { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .sc-est .sc-proj-v { font-size: 20px; line-height: 1.4; }
 .sc-est .sc-proj-v.sc-proj-wait { font-size: 12px; line-height: 2.3; }
@@ -708,8 +709,8 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .pf-pill-dot { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; color: #141414; font-size: 12px; font-weight: 900; }
 .pf-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 2px; box-sizing: border-box; }
 .pf-c-v { font-size: 15px; font-weight: 900; fill: var(--ink); }
-.pf-c-score { font-size: 30px; font-weight: 900; fill: var(--ink); }
-.pf-c-cagr { font-size: 15px; font-weight: 800; fill: var(--muted); }
+.pf-c-score { font-size: 12px; font-weight: 900; fill: var(--ink); }
+.pf-c-cagr { font-size: 12px; font-weight: 800; fill: var(--muted); }
 .pf-sum-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .pf-sum-today { text-align: right; flex: none; padding-top: 5px; }
 .pf-sum-tpct { font-size: 15px; font-weight: 800; }
@@ -1171,26 +1172,24 @@ table.factors:not(.scen) th.num, table.factors:not(.scen) td.num { width: 78px; 
 .gs-brand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 4vh 0 26px; }
 .gs-wordmark { color: var(--gold); font-size: 15px; font-weight: 700; letter-spacing: .38em; margin-right: -.38em; }
 .gs-h { font-size: 28px; line-height: 1.24; font-weight: 900; letter-spacing: -.01em; text-align: center; margin: 0 0 12px; }
-.gs-sub { font-size: 15px; line-height: 1.45; color: var(--ink2); text-align: center; margin: 0 0 8px; }
-.gs-effort { font-size: 15px; font-weight: 700; color: var(--muted); text-align: center; margin: 0; }
 .gs-actions { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
 .gs-signin { background: none; border: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink2); padding: 12px 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .gs-signin:active { transform: scale(.98); }
-.gs-beta { font-size: 12px; line-height: 1.45; color: var(--muted); text-align: center; margin: 10px 0 0; }
 /* Height safety (Justin's screenshot, 2026-11-28): in standalone,
  * fitShell pins --app-h to max(innerHeight, screen.height), but iOS
  * can report innerHeight SHORT while screen.height stays physical —
  * the overlay then stood taller than the area iOS actually paints,
  * and because .gs-actions is bottom-pinned (margin-top:auto) the
- * excess landed on the beta line, clipping its last line(s) below
- * the visible edge. The max-height:100dvh clamp on .gs-overlay caps
+ * excess landed on the bottom of the stack (then a beta line, since
+ * removed), clipping it below the visible edge. The
+ * max-height:100dvh clamp on .gs-overlay caps
  * the box at the real visible viewport (a no-op when --app-h is
  * correct; the strip it can expose below is body bg, same color),
  * .gs-inner scrolls internally as a backstop on very short screens,
  * and below 700px tall the brand block and headline tighten so the
  * whole page fits with room to spare. */
-/* Short screens: tighten the top of the page so everything through
- * the beta line fits without the backstop scroll. */
+/* Short screens: tighten the top of the page so the whole stack
+ * fits without the backstop scroll. */
 @media (max-height: 700px) {
   .gs-brand { margin: 10px 0 18px; gap: 10px; }
   .gs-brand svg { width: 60px; height: 60px; }

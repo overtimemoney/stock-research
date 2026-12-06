@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206173159';
+var APP_BUILD = 'stock-research-20261206174724';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12950,10 +12950,10 @@ async function renderPortfolio(doFetch) {
     rows.forEach(function (r) {
       if (!r.closed && isNum(r.val) && isNum(r.qt.dayChg)) dayDol = (dayDol || 0) + r.val * r.qt.dayChg / (100 + r.qt.dayChg);
     });
-    var center = '<text x="100" y="70" text-anchor="middle" class="pf-c-l">SCORE</text>' +
-      '<text x="100" y="107" text-anchor="middle" class="pf-c-score" id="pf-c-score">\u2014</text>' +
-      '<text x="100" y="127" text-anchor="middle" class="pf-c-l">EST. RETURN</text>' +
-      '<text x="100" y="148" text-anchor="middle" class="pf-c-cagr" id="pf-c-cagr">\u2014</text>';
+    var center = '<text x="100" y="76" text-anchor="middle" class="pf-c-l">SCORE</text>' +
+      '<text x="100" y="94" text-anchor="middle" class="pf-c-score" id="pf-c-score">\u2014</text>' +
+      '<text x="100" y="112" text-anchor="middle" class="pf-c-l">EST. RETURN</text>' +
+      '<text x="100" y="130" text-anchor="middle" class="pf-c-cagr" id="pf-c-cagr">\u2014</text>';
     chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + circles + '</g>' + center + '</svg>' + pills + '</div><div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
