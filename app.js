@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206042002';
+var APP_BUILD = 'stock-research-20261206042504';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12033,7 +12033,8 @@ function briefLockHtml() {
 }
 function briefHtml(j) {
   var listen = ('speechSynthesis' in window) ? '<button type="button" class="btn-ghost brief-listen">Listen</button>' : '';
-  return '<div class="tx-sum brief-sum"><div class="tx-sum-h"><span>Company briefing</span>' + listen + '</div>' +
+  var hide = '<button type="button" class="btn-ghost brief-hide" aria-expanded="true">Hide</button>';
+  return '<div class="tx-sum brief-sum"><div class="tx-sum-h fil-sum-h"><span>Company briefing</span>' + listen + hide + '</div>' +
     (j.paras || []).map(function (p) { return '<p class="brief-p">' + esc(p) + '</p>'; }).join('') + '</div>';
 }
 function briefFactsText(d) {
@@ -12111,6 +12112,19 @@ function wireBriefListen(scope) {
   if (!scope) return;
   var b = scope.querySelector('.brief-listen');
   if (b) b.addEventListener('click', briefSpeakToggle);
+  var h = scope.querySelector('.brief-hide');
+  if (h) h.addEventListener('click', function () { briefHideToggle(h); });
+}
+/* Hide/Show for the generated briefing (Justin's ask, 2026-12-05):
+ * folds the paragraphs away, leaving the header row -- title,
+ * Listen and Show -- so the card takes one line until he wants
+ * it back. */
+function briefHideToggle(btn) {
+  var card = btn.closest('.brief-sum');
+  if (!card) return;
+  var collapsed = card.classList.toggle('collapsed');
+  btn.textContent = collapsed ? 'Show' : 'Hide';
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
 }
 /* The briefing's loading state (Justin's spec, 2026-12-05, from
  * his screen recording of Claude): ONE line at a time -- a small
