@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261206224812';
+var APP_BUILD = 'stock-research-20261208195824';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6614,14 +6614,28 @@ async function fetchQMetrics(T, freq) {
   var needle = yearly ? 'Fiscal Year' : 'Fiscal Quarter';
   var ok = function (t) { return t.indexOf(needle) !== -1; };
   var fcUrl = 'https://stockanalysis.com/stocks/' + encodeURIComponent(T) + '/forecast/';
-  var pages = await Promise.all([
-    relayFetch(base + 'income-statement/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
-    relayFetch(base + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
-    relayFetch(base + 'cash-flow-statement/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
-    yearly ? relayFetch(fcUrl, { timeout: 25000, validate: function (t) { return t.indexOf('Period Ending') !== -1; } }).catch(function () { return null; }) : Promise.resolve(null),
-    relayFetch(base + 'balance-sheet/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; })
-  ]);
+  async function fetchPages() {
+    return Promise.all([
+      relayFetch(base + 'income-statement/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
+      relayFetch(base + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
+      relayFetch(base + 'cash-flow-statement/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; }),
+      yearly ? relayFetch(fcUrl, { timeout: 25000, validate: function (t) { return t.indexOf('Period Ending') !== -1; } }).catch(function () { return null; }) : Promise.resolve(null),
+      relayFetch(base + 'balance-sheet/' + suffix, { timeout: 25000, validate: ok }).catch(function () { return null; })
+    ]);
+  }
+  var pages = await fetchPages();
   var data = parseSAQuarterly(pages[0] || pages[1], pages[2], yearly, pages[4]);
+  /* Retry ladder before any fallback (2026-12-08): when every route
+   * fails at once it is almost always a throttle window, and the
+   * first Charts load for AXON died exactly that way while the
+   * pages themselves were fine. Two retries on a short ladder
+   * (1.5s, then 5s) ride out the common windows; the whole ladder
+   * still lands well inside loadQm's 45s timeout. */
+  for (var qmTry = 0; (!data || !data.revenue) && qmTry < 2; qmTry++) {
+    await new Promise(function (r) { setTimeout(r, qmTry === 0 ? 1500 : 5000); });
+    pages = await fetchPages();
+    data = parseSAQuarterly(pages[0] || pages[1], pages[2], yearly, pages[4]);
+  }
   /* The null check must come FIRST: when every page fails, data is
    * null and touching data.est threw the raw engine error Justin
    * screenshotted on 2026-11-15 instead of this plain message. */
@@ -6629,7 +6643,9 @@ async function fetchQMetrics(T, freq) {
     /* StockAnalysis came back empty -- try the Alpha Vantage fallback
      * on the relay Worker before giving up (2026-11-22). */
     data = await fetchAvFallback(T, yearly);
-    if (!data || !data.revenue) throw new Error('No data found');
+    /* AXON has data -- when both sources miss, the honest message
+     * is that the source didn't answer, not "No data found". */
+    if (!data || !data.revenue) throw new Error('The data source didn\u2019t answer \u2014 try again');
   }
   data.est = yearly ? parseSAForecastMetrics(pages[3]) : null;
   data.estEps = [];
