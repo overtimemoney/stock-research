@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261212013132';
+var APP_BUILD = 'stock-research-20261212014027';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12433,23 +12433,39 @@ function briefFactsText(d) {
     if (isNum(d.pctBelowHigh) && d.pctBelowHigh > 0) mline += '. The stock trades ' + fmtNum(d.pctBelowHigh, 0) + ' percent below its 52-week high';
     LN.push(mline + '.');
   }
-  var sc = scoreStock(d, STD_W), rk = riskScore(d, STD_W);
+  /* The USER's weights, not STD_W (2026-12-11): the briefing sits
+   * on the scorecard, whose verdict/safety cards score with the
+   * user's weights -- standard-weight facts made the briefing
+   * quote a different value score than the card below it (ANT:
+   * 6 in the briefing, 13 on the card). The Overall stays
+   * standard inside overallScore, matching the Overall on
+   * screen. The Worker keys the numbers cache by weightsKey so
+   * one user's weighted segment is never served to another. */
+  var sc = scoreStock(d), rk = riskScore(d);
   var cc = overallCachedCagr(d.ticker, d.price);
   var ov = overallScore(d, cc.cagr);
   if (sc.score != null) LN.push('Value score: ' + sc.score + ' out of 100 (verdict: ' + sc.verdict + ').');
   if (rk.score != null) LN.push('Safety score: ' + (100 - rk.score) + ' out of 100 (higher means safer).');
   if (ov != null) LN.push('Overall score: ' + ov + ' out of 100.');
-  function drivers(factors, label) {
-    var fs = (factors || []).filter(function (f) { return f.max > 0; }).slice().sort(function (a, b) { return (b.pts / b.max) - (a.pts / a.max); });
+  function drivers(factors, label, invert) {
+    /* Safety factors carry RISK points (more = riskier), so their
+     * safety contribution is max - pts. Without the inversion the
+     * fact sheet labeled the safest traits "weakest" and the
+     * briefing dutifully reported them as hurting the score
+     * (ANT, 2026-12-11: "hurt by the company's large size and
+     * current ratio of 12.08", "boosted by a good debt-to-equity
+     * ratio" at 17.68). */
+    var eff = function (f) { return invert ? (f.max - f.pts) : f.pts; };
+    var fs = (factors || []).filter(function (f) { return f.max > 0; }).slice().sort(function (a, b) { return (eff(b) / b.max) - (eff(a) / a.max); });
     if (!fs.length) return;
-    var fmtF = function (f) { return f.name + ' (' + f.display + ', ' + f.pts + ' of ' + f.max + ' points)'; };
+    var fmtF = function (f) { return f.name + ' (' + f.display + ', ' + eff(f) + ' of ' + f.max + ' points)'; };
     var line = label + ' score, strongest factors: ' + fs.slice(0, 2).map(fmtF).join('; ');
-    var weak = fs.slice(2).filter(function (f) { return (f.pts / f.max) < 0.5; }).slice(-2);
+    var weak = fs.slice(2).filter(function (f) { return (eff(f) / f.max) < 0.5; }).slice(-2);
     if (weak.length) line += '. Weakest: ' + weak.map(fmtF).join('; ');
     LN.push(line + '.');
   }
-  drivers(sc.factors, 'Value');
-  drivers(rk.factors, 'Safety');
+  drivers(sc.factors, 'Value', false);
+  drivers(rk.factors, 'Safety', true);
   var fin = [];
   if (isNum(d.profitMargin)) fin.push('profit margin ' + fmtNum(d.profitMargin, 1) + ' percent');
   if (isNum(d.grossMargin)) fin.push('gross margin ' + fmtNum(d.grossMargin, 1) + ' percent');
@@ -12481,6 +12497,7 @@ function briefFactsText(d) {
   return {
     story: LS.join('\n'),
     nums: LN.join('\n'),
+    weightsKey: briefTextHashClient(JSON.stringify(getScoreWeights())),
     basis: {
       price: isNum(d.price) ? d.price : null,
       value: sc.score,
@@ -12925,7 +12942,7 @@ async function loadBriefingReal(d) {
     var r = await fetch(BRIEF_URL, {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, await srAuthHeaders()),
-      body: JSON.stringify({ ticker: d.ticker, u: uid, factsStory: pack.story, factsNums: pack.nums, earnNext: d.earnNext || null, forceNums: forceNums, basis: pack.basis })
+      body: JSON.stringify({ ticker: d.ticker, u: uid, factsStory: pack.story, factsNums: pack.nums, earnNext: d.earnNext || null, forceNums: forceNums, basis: pack.basis, weightsKey: pack.weightsKey })
     });
     var j = await r.json();
     briefLineStop();
