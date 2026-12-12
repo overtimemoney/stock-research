@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261208195824';
+var APP_BUILD = 'stock-research-20261212013132';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -9773,7 +9773,7 @@ async function scanFetchPage(ixKey, v, r) {
  * rows here, with the worker's own extraction mirrored field-for-field. */
 var SCAN_VIEW_FIELDS = {
   '121': ['marketCap', 'PE', 'forwardPE', 'PEG', 'epsYoY', 'epsYoY1', 'price', 'change'],
-  '161': ['grossMargin', 'netMargin', 'debtEq', 'curRatio'],
+  '161': ['grossMargin', 'netMargin', 'debtEq', 'curRatio', 'dividendYield'],
   '171': ['high52w', 'beta']
 };
 function scanExtractRows(html, v) {
@@ -10320,7 +10320,20 @@ async function scanAdoptShared() {
   try {
     if (scanRunning) return false;
     var cur = getScan();
-    if (cur && cur.date === scanDayKey() && (cur.done || cur.partial || cur.fromData)) return false; // today's list already settled on-device
+    var settled = !!(cur && cur.date === scanDayKey() && (cur.done || cur.partial || cur.fromData));
+    /* A settled phone still refreshes its stored RECORDS from the
+     * latest pass (2026-12-11): the lists stay as settled, but the
+     * dataset must not freeze at whatever fields it was born with
+     * -- a dataset from before dividend yield entered the payloads
+     * left the screener's yield filter dead forever, because the
+     * settled check used to skip adoption entirely. The pass stamp
+     * keeps it to one refresh per published pass; the 2h check gate
+     * keeps morning opens from re-fetching while today's pass is
+     * still being built. */
+    var ds0 = getScanData();
+    var passDay = ds0 && ds0.passAsOf ? pfKeyToISO(pfDkey(new Date(ds0.passAsOf))) : null;
+    if (settled && passDay === scanDayKey()) return false; // lists settled, records already from today's pass
+    if (settled && ds0 && ds0.passCheckAt && Date.now() - ds0.passCheckAt < 2 * 3600 * 1000 && passDay === scanPrevTradingDay(scanDayKey())) return false;
     /* The window reaches back to the previous trading day, not a
      * flat 48h (2026-12-06): a Friday pass is the latest word all
      * weekend, and the flat 48h killed adoption every Saturday
@@ -10333,19 +10346,25 @@ async function scanAdoptShared() {
     var winMs = winDays * 24 * 3600 * 1000;
     var spx = await scanFetchShared('spx', winMs);
     if (!spx) return false;
+    if (settled && ds0 && ds0.passAsOf && Date.parse(spx.asOf) <= Date.parse(ds0.passAsOf)) {
+      ds0.passCheckAt = Date.now(); setScanData(ds0);
+      return false; // nothing newer published yet
+    }
     var rut = await scanFetchShared('rut', winMs);
     var tot = await scanFetchShared('tot', winMs);
     var asOfDay = pfKeyToISO(pfDkey(new Date(spx.asOf)));
     if (asOfDay !== scanDayKey()) {
       // Yesterday's pass: refresh the stored dataset only (if newer),
       // then let the usual on-device day flow rank today from it.
-      var ds0 = getScanData();
-      if (!ds0 || !ds0.asOf || ds0.asOf < asOfDay) {
+      // Newer is judged by the pass stamp, not ds.asOf: the morning
+      // reporters refresh re-stamps ds.asOf to today without ever
+      // bringing the pass's newer record fields with it.
+      if (!ds0 || !ds0.passAsOf || Date.parse(spx.asOf) > Date.parse(ds0.passAsOf)) {
         scanPersistIdx('spx', spx.recs);
         if (rut) scanPersistIdx('rut', rut.recs);
         if (tot) scanPersistIdx('tot', tot.recs);
         var ds1 = getScanData();
-        if (ds1) { ds1.asOf = asOfDay; setScanData(ds1); }
+        if (ds1) { ds1.asOf = asOfDay; ds1.passAsOf = spx.asOf; ds1.passCheckAt = Date.now(); setScanData(ds1); }
         /* The checked-score map must land on this branch too
          * (2026-11-21): it used to be written only when today's
          * pass was adopted, so on every ordinary morning the
@@ -10358,9 +10377,26 @@ async function scanAdoptShared() {
         if (prevMap && prevMap.map) Object.keys(prevMap.map).forEach(function (t) { yMap[t] = prevMap.map[t]; });
         [spx, rut, tot].forEach(function (p) { if (p && p.checked) Object.keys(p.checked).forEach(function (t) { yMap[t] = p.checked[t]; }); });
         if (Object.keys(yMap).length) { try { lsSet(SCAN_SCORES_KEY, { date: asOfDay, map: yMap }); } catch (e) {} }
-        return 'data';
+        return settled ? 'refreshed' : 'data';
       }
       return false;
+    }
+    if (settled) {
+      // Lists already settled on-device: refresh only the stored
+      // records (and the checked map) from today's pass, leaving
+      // the shown lists exactly as they are.
+      scanPersistIdx('spx', spx.recs);
+      if (rut) scanPersistIdx('rut', rut.recs);
+      if (tot) scanPersistIdx('tot', tot.recs);
+      var ds2 = getScanData();
+      if (ds2) { ds2.passAsOf = spx.asOf; ds2.passCheckAt = Date.now(); setScanData(ds2); }
+      var rMap = {};
+      var prevMap2 = lsGet(SCAN_SCORES_KEY, null);
+      if (prevMap2 && prevMap2.map) Object.keys(prevMap2.map).forEach(function (t) { rMap[t] = prevMap2.map[t]; });
+      [spx, rut, tot].forEach(function (p) { if (p && p.checked) Object.keys(p.checked).forEach(function (t) { rMap[t] = p.checked[t]; }); });
+      if (Object.keys(rMap).length) { try { lsSet(SCAN_SCORES_KEY, { date: asOfDay, map: rMap }); } catch (e) {} }
+      scanDiag('shared records refreshed under settled lists, asOf ' + spx.asOf);
+      return 'refreshed';
     }
     var s = scanFreshState();
     s.done = true;
@@ -10383,6 +10419,8 @@ async function scanAdoptShared() {
     scanPersistIdx('spx', spx.recs);
     if (rut) scanPersistIdx('rut', rut.recs);
     if (tot) scanPersistIdx('tot', tot.recs);
+    var ds3 = getScanData();
+    if (ds3) { ds3.passAsOf = spx.asOf; ds3.passCheckAt = Date.now(); setScanData(ds3); }
     scanUpdateNewBadges(s.results);
     s.checked = true;
     setScan(s);
@@ -10450,10 +10488,16 @@ function maybeStartScan() {
     scanAdoptShared().then(function (adopted) {
       if (adopted === true) { renderScanCard(); return; }
       if (adopted === 'data') { scanRefreshReporters(); return; }
+      if (adopted === 'refreshed') { renderScanCard(); return; }
       maybeStartScanCore();
     });
     return;
   }
+  /* Settled lists, no checked snapshot: adoption's records refresh
+   * still gets its chance (stamp-gated inside, so this is free on
+   * ordinary opens) -- without it this phone's dataset would never
+   * gain new record fields like dividend yield (2026-12-11). */
+  scanAdoptShared();
   maybeStartScanCore();
 }
 
@@ -10964,12 +11008,13 @@ function runScreener() {
      * check. CAGR stays: it is only ever the deep-checked number,
      * never a quick estimate, and only the checked finalists
      * carry one. */
-    out.push({ t: t, name: rec.name, price: rec.price, forwardPE: rec.forwardPE, epsGrowthNextY: rec.epsGrowthNextY, pctBelowHigh: rec.pctBelowHigh, marketCap: rec.marketCap, cagr: cg, sector: sectorOf(rec) });
+    out.push({ t: t, name: rec.name, price: rec.price, forwardPE: rec.forwardPE, epsGrowthNextY: rec.epsGrowthNextY, pctBelowHigh: rec.pctBelowHigh, marketCap: rec.marketCap, cagr: cg, divYield: rec.divYield, sector: sectorOf(rec) });
   });
   var sorters = {
     fpe: function (a, b) { return a.forwardPE - b.forwardPE; },
     growth: function (a, b) { return (isNum(b.epsGrowthNextY) ? b.epsGrowthNextY : -1e9) - (isNum(a.epsGrowthNextY) ? a.epsGrowthNextY : -1e9); },
     cagr: function (a, b) { return (isNum(b.cagr) ? b.cagr : -1e9) - (isNum(a.cagr) ? a.cagr : -1e9); },
+    dy: function (a, b) { return (isNum(b.divYield) ? b.divYield : -1) - (isNum(a.divYield) ? a.divYield : -1); },
     below: function (a, b) { return (isNum(b.pctBelowHigh) ? b.pctBelowHigh : -1) - (isNum(a.pctBelowHigh) ? a.pctBelowHigh : -1); },
     mcap: function (a, b) { return (isNum(b.marketCap) ? b.marketCap : 0) - (isNum(a.marketCap) ? a.marketCap : 0); },
     sector: function (a, b) { var sa = a.sector === 'Other' ? 'ZZZ' : a.sector, sb = b.sector === 'Other' ? 'ZZZ' : b.sector; return sa < sb ? -1 : sa > sb ? 1 : ((isNum(b.marketCap) ? b.marketCap : 0) - (isNum(a.marketCap) ? a.marketCap : 0)); }
@@ -10987,7 +11032,7 @@ function runScreener() {
     }
     html += '<button type="button" class="scan-row" data-scr-research="' + esc(row.t) + '">' +
       '<span class="scan-rank">' + (i + 1) + '</span>' +
-      logoTile(row.t, 'sm') + '<span class="scan-id"><b>' + esc(row.t) + '</b><span>' + esc(row.name || row.t) + (row.sector !== 'Other' ? ' \u00b7 ' + esc(row.sector) : '') + (isNum(row.cagr) ? ' \u00b7 CAGR ' + (row.cagr >= 0 ? '+' : '') + fmtNum(row.cagr, 0) + '%/yr' : '') + '</span></span>' +
+      logoTile(row.t, 'sm') + '<span class="scan-id"><b>' + esc(row.t) + '</b><span>' + esc(row.name || row.t) + (row.sector !== 'Other' ? ' \u00b7 ' + esc(row.sector) : '') + (isNum(row.cagr) ? ' \u00b7 CAGR ' + (row.cagr >= 0 ? '+' : '') + fmtNum(row.cagr, 0) + '%/yr' : '') + (isNum(row.divYield) && (isNum(f.dy) || f.sort === 'dy') ? ' \u00b7 Yield ' + fmtNum(row.divYield, 1) + '%' : '') + '</span></span>' +
       '<span class="scan-px">' + (isNum(row.price) ? fmtMoney(row.price) : '\u2014') + '</span></button>';
   });
   if (!out.length && isNum(f.cagr) && !anyCagr) html += '<div class="status">Projected CAGR isn\'t in the stored data yet \u2014 it lands on the deep-checked stocks with the next daily scan. <button type="button" class="link-btn" data-scr-gocard="1">Open the scan card</button></div>';
