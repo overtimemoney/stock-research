@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261214143128';
+var APP_BUILD = 'stock-research-20261214143318';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11996,7 +11996,7 @@ function txEntry(T) {
 function txSave(T, payload) {
   try {
     var all = lsGet(TX_KEY, {});
-    all[T] = { at: Date.now(), quarter: payload.quarter, displayQuarter: payload.displayQuarter || null, data: payload.data };
+    all[T] = { at: Date.now(), quarter: payload.quarter, displayQuarter: payload.displayQuarter || null, reportedDate: payload.reportedDate || null, data: payload.data };
     var keys = Object.keys(all).sort(function (x, y) { return (all[y].at || 0) - (all[x].at || 0); });
     var out = {};
     keys.slice(0, 3).forEach(function (k) { out[k] = all[k]; });
@@ -12007,12 +12007,24 @@ function txQuarterLabel(q) {
   var m = /^(\d{4})Q([1-4])$/.exec(q || '');
   return m ? 'Q' + m[2] + ' ' + m[1] : (q || '');
 }
+/* Display label for a call: the fiscal period the call itself
+ * names (company naming, e.g. RH Q3 2026) when the relay parsed
+ * one; else the report date (RH transcripts never name the
+ * period); else the relay's fiscal label. */
+function txLabelText(payload) {
+  if (payload.displayQuarter) return txQuarterLabel(payload.displayQuarter);
+  if (payload.reportedDate) {
+    var dt = new Date(payload.reportedDate + 'T12:00:00');
+    if (!isNaN(dt)) return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  return txQuarterLabel(payload.quarter);
+}
 async function loadTxSection(d) {
   var T = d && d.ticker;
   if (!T) return;
   var payload = null;
   var e = txEntry(T);
-  if (e) payload = { ok: true, quarter: e.quarter, displayQuarter: e.displayQuarter, data: e.data };
+  if (e) payload = { ok: true, quarter: e.quarter, displayQuarter: e.displayQuarter, reportedDate: e.reportedDate, data: e.data };
   else {
     try {
       var r = await fetch(TX_URL + '?t=' + encodeURIComponent(T) + (d.earnNext ? '&earnNext=' + encodeURIComponent(d.earnNext) : ''));
@@ -12025,7 +12037,7 @@ async function loadTxSection(d) {
   if (!box) return;
   if (!payload) { box.remove(); return; }
   box.innerHTML = '<div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
-    '<div class="card tx-card"><div class="tx-meta">' + esc(txQuarterLabel(payload.displayQuarter || payload.quarter)) + ' earnings call \u00b7 ' + payload.data.transcript.length + ' speaker turns</div>' +
+    '<div class="card tx-card"><div class="tx-meta">' + esc(txLabelText(payload)) + ' earnings call \u00b7 ' + payload.data.transcript.length + ' speaker turns</div>' +
     '<button type="button" class="btn-ghost tx-open">Read the transcript</button></div>';
   var btn = box.querySelector('.tx-open');
   if (btn) btn.addEventListener('click', function () { openTx(d, payload); });
@@ -12036,7 +12048,7 @@ function openTx(d, payload) {
   txHl = null;
   txStopSpeak();
   txSumSpeech = '';
-  var html = '<div class="hld-title">Earnings call transcript</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' \u00b7 ' + esc(txQuarterLabel(payload.displayQuarter || payload.quarter)) + '</div><div id="tx-sum-zone"></div>';
+  var html = '<div class="hld-title">Earnings call transcript</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' \u00b7 ' + esc(txLabelText(payload)) + '</div><div id="tx-sum-zone"></div>';
   payload.data.transcript.forEach(function (t, i) {
     html += '<div class="tx-turn" data-txturn="' + i + '"><div class="tx-spk">' + esc(t.speaker || 'Speaker') + '</div><p>' + esc(t.content || '') + '</p></div>';
   });
