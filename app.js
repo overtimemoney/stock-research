@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261212014027';
+var APP_BUILD = 'stock-research-20261214143128';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11975,7 +11975,13 @@ async function loadStockNews(scope, T) {
  * no transcript exists (2026-11-26: an invisible-until-loaded
  * section read as 'missing' to Justin) -- then offers the full
  * call in a sheet, speaker by speaker. Scorecard only. */
-var TX_KEY = 'sr_tx_v1';
+/* v2 (2026-12-14): v1 entries may hold the wrong quarter's call
+ * (the relay probed calendar labels and false-hit stale fiscal-Q4
+ * calls for offset fiscal calendars -- RH/NVDA) and never expired,
+ * so the bump invalidates them once; entries also gain a 7-day
+ * TTL so a new call replaces the cached one promptly. */
+var TX_KEY = 'sr_tx_v2';
+var TX_TTL_MS = 7 * 86400000;
 function txSectionHtml(T) {
   return '<div data-txsec="' + esc(T) + '"><div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
     '<div class="card tx-card">' + sklLinesHtml(2) + '</div></div>';
@@ -11983,12 +11989,14 @@ function txSectionHtml(T) {
 function txEntry(T) {
   var all = lsGet(TX_KEY, {});
   var e = all && all[T];
-  return (e && e.data && Array.isArray(e.data.transcript)) ? e : null;
+  if (!e || !e.data || !Array.isArray(e.data.transcript)) return null;
+  if (Date.now() - (e.at || 0) > TX_TTL_MS) return null;
+  return e;
 }
 function txSave(T, payload) {
   try {
     var all = lsGet(TX_KEY, {});
-    all[T] = { at: Date.now(), quarter: payload.quarter, data: payload.data };
+    all[T] = { at: Date.now(), quarter: payload.quarter, displayQuarter: payload.displayQuarter || null, data: payload.data };
     var keys = Object.keys(all).sort(function (x, y) { return (all[y].at || 0) - (all[x].at || 0); });
     var out = {};
     keys.slice(0, 3).forEach(function (k) { out[k] = all[k]; });
@@ -12004,10 +12012,10 @@ async function loadTxSection(d) {
   if (!T) return;
   var payload = null;
   var e = txEntry(T);
-  if (e) payload = { ok: true, quarter: e.quarter, data: e.data };
+  if (e) payload = { ok: true, quarter: e.quarter, displayQuarter: e.displayQuarter, data: e.data };
   else {
     try {
-      var r = await fetch(TX_URL + '?t=' + encodeURIComponent(T));
+      var r = await fetch(TX_URL + '?t=' + encodeURIComponent(T) + (d.earnNext ? '&earnNext=' + encodeURIComponent(d.earnNext) : ''));
       var jj = await r.json();
       if (jj && jj.ok) { payload = jj; txSave(T, jj); }
     } catch (err) {}
@@ -12017,7 +12025,7 @@ async function loadTxSection(d) {
   if (!box) return;
   if (!payload) { box.remove(); return; }
   box.innerHTML = '<div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
-    '<div class="card tx-card"><div class="tx-meta">' + esc(txQuarterLabel(payload.quarter)) + ' earnings call \u00b7 ' + payload.data.transcript.length + ' speaker turns</div>' +
+    '<div class="card tx-card"><div class="tx-meta">' + esc(txQuarterLabel(payload.displayQuarter || payload.quarter)) + ' earnings call \u00b7 ' + payload.data.transcript.length + ' speaker turns</div>' +
     '<button type="button" class="btn-ghost tx-open">Read the transcript</button></div>';
   var btn = box.querySelector('.tx-open');
   if (btn) btn.addEventListener('click', function () { openTx(d, payload); });
@@ -12028,7 +12036,7 @@ function openTx(d, payload) {
   txHl = null;
   txStopSpeak();
   txSumSpeech = '';
-  var html = '<div class="hld-title">Earnings call transcript</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' \u00b7 ' + esc(txQuarterLabel(payload.quarter)) + '</div><div id="tx-sum-zone"></div>';
+  var html = '<div class="hld-title">Earnings call transcript</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' \u00b7 ' + esc(txQuarterLabel(payload.displayQuarter || payload.quarter)) + '</div><div id="tx-sum-zone"></div>';
   payload.data.transcript.forEach(function (t, i) {
     html += '<div class="tx-turn" data-txturn="' + i + '"><div class="tx-spk">' + esc(t.speaker || 'Speaker') + '</div><p>' + esc(t.content || '') + '</p></div>';
   });
