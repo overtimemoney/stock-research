@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261214143318';
+var APP_BUILD = 'stock-research-20261214144925';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3905,7 +3905,7 @@ var INFO_TEXT = {
   size: 'Company size by market cap (price \u00d7 shares). Smaller companies tend to swing harder, get less analyst coverage, and can be harder to sell in a panic \u2014 so small size adds risk points here.',
   currentratio: 'Current ratio = short-term assets \u00f7 short-term bills. Above 1 means the company can cover what it owes within the year. Below 1 can mean cash stress if business dips.',
   boombust: 'Some businesses boom then bust in cycles (memory chips are the classic case). This flags it when the forecast shows a big earnings peak followed by a cliff, after revenue roughly doubled into the peak \u2014 peak earnings make a stock look deceptively cheap.',
-  scanscore: '<strong>Two scores</strong><br>Every stock in the index gets a Value score and a Safety score, both 0\u2013100. Value grades cheapness \u2014 forward P/E, PEG, distance below its 52-week high, earnings growth, margins, low debt. Safety grades how safe it is \u2014 debt, volatility, size, earnings trend, boom-bust pattern; higher is safer.<br><br><strong>How the Score is built</strong><br>It starts at 60% Value + 40% Safety.<br><br><strong>The deep check</strong><br>Before the list is final, each top stock is deep-checked, and its Score becomes 70% of that value-and-safety score plus 30% growth points from its projected 4-year CAGR \u2014 the yearly return its forecast earnings path works out to, the same number as the estimated return on the stock\u2019s page (\u221220%/yr earns 0 points, +40%/yr earns 100). A stock with no analyst forecast keeps its value-and-safety score.<br><br><strong>Who can appear</strong><br>Only stocks with enough data to score fairly \u2014 the Top 10 for each index.<br><br><strong>When it updates</strong><br>The list is computed once a day on the server, so every phone shows the same scores. A fresh list lands on its own each trading day \u2014 there is nothing to tap. The scores use the standard weights, so your custom weights don\u2019t change this list.',
+  scanscore: '<strong>Two scores</strong><br>Every stock in the index gets a Value score and a Safety score, both 0\u2013100. Value grades cheapness \u2014 forward P/E, PEG, distance below its 52-week high, earnings growth, margins, low debt. Safety grades how safe it is \u2014 debt, volatility, size, earnings trend, boom-bust pattern; higher is safer.<br><br><strong>How the Score is built</strong><br>It starts at 60% Value + 40% Safety.<br><br><strong>The deep check</strong><br>Before the list is final, each top stock is deep-checked, and its Score becomes 70% of that value-and-safety score plus 30% growth points from its projected 4-year CAGR \u2014 the yearly return its forecast earnings path works out to, the same number as the estimated return on the stock\u2019s page (\u221220%/yr earns 0 points, +40%/yr earns 100). A stock whose projected return is under 10% a year has its Score capped \u2014 the ceiling slides with the return, so a cheap, safe stock projected to return less than the market still cannot score well. A stock with no analyst forecast keeps its value-and-safety score.<br><br><strong>Who can appear</strong><br>Only stocks with enough data to score fairly \u2014 the Top 10 for each index.<br><br><strong>When it updates</strong><br>The list is computed once a day on the server, so every phone shows the same scores. A fresh list lands on its own each trading day \u2014 there is nothing to tap. The scores use the standard weights, so your custom weights don\u2019t change this list.',
   radar: 'Five 0\u2013100 measures drawn as a snowflake: Value (the valuation score), Future (forecast EPS growth), Past (recent revenue growth), Health (debt, liquidity, margins) and Dividend (the yield). The further a point reaches, the stronger that measure \u2014 a big, even snowflake is strong all round. If the Future point is red, the cliff check fired \u2014 earnings are forecast to fall off a peak.',
 };
 var FACTOR_INFO = {
@@ -4718,6 +4718,16 @@ function projStripFill(id, ticker) {
  * (70% that score + 30% growth points from the projected 4-yr CAGR;
  * the weight was 25% until Justin raised it to 30% on 2026-11-28)
  * when a forecast path exists; no path, no blend, same as the scan. */
+/* Return cap (Justin's rule, 2026-12-14): a stock whose projected
+ * 4-yr return is under the S&P's usual 10%/yr does not get a good
+ * score, however cheap and safe it looks (Reddit scored 65 on a
+ * 7%/yr projection). The ceiling slides with the return: 10%/yr
+ * caps at 60, 7% at 54, 0% or below at 40. No known CAGR, no cap.
+ * Mirrored in the Worker's scan finalize. */
+function capScoreForCagr(score, cagr) {
+  if (!isNum(score) || !isNum(cagr) || cagr >= 10) return score;
+  return Math.min(score, Math.round(Math.max(40, 40 + 2 * cagr)));
+}
 function overallScore(d, cagr) {
   var s = scoreStock(d, STD_W);
   if (!s || !isNum(s.score)) return null;
@@ -4726,7 +4736,7 @@ function overallScore(d, cagr) {
   var combined = Math.round(0.6 * s.score + 0.4 * (100 - rk.score));
   if (isNum(cagr)) {
     var cpts = Math.max(0, Math.min(100, (cagr + 20) / 60 * 100));
-    return Math.round(0.70 * combined + 0.30 * cpts);
+    return capScoreForCagr(Math.round(0.70 * combined + 0.30 * cpts), cagr);
   }
   return combined;
 }
@@ -9652,7 +9662,7 @@ async function scanEnrichTop(fullByIx) {
                 entry.cagr = cg;
                 entry.rec.cagr = cg; // stamp the record too: the screener filters/sorts on it
                 var cpts = Math.max(0, Math.min(100, (cg + 20) / 60 * 100));
-                entry.score = Math.round(0.70 * combined + 0.30 * cpts);
+                entry.score = capScoreForCagr(Math.round(0.70 * combined + 0.30 * cpts), cg);
               }
             }
             entry.full = true;
@@ -13389,7 +13399,7 @@ function pfOutlookScore(T, cagr) {
     var combined = Math.round(0.6 * e.score + 0.4 * (100 - e.risk));
     if (isNum(cagr)) {
       var cpts = Math.max(0, Math.min(100, (cagr + 20) / 60 * 100));
-      return Math.round(0.70 * combined + 0.30 * cpts);
+      return capScoreForCagr(Math.round(0.70 * combined + 0.30 * cpts), cagr);
     }
     return combined;
   }
