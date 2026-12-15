@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261214144925';
+var APP_BUILD = 'stock-research-20261215003444';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11990,7 +11990,7 @@ async function loadStockNews(scope, T) {
  * calls for offset fiscal calendars -- RH/NVDA) and never expired,
  * so the bump invalidates them once; entries also gain a 7-day
  * TTL so a new call replaces the cached one promptly. */
-var TX_KEY = 'sr_tx_v2';
+var TX_KEY = 'sr_tx_v3'; /* v3: v2 entries from Dec 14 may carry the March RH call misdated Dec 10 (relay label bug, fixed same day) */
 var TX_TTL_MS = 7 * 86400000;
 function txSectionHtml(T) {
   return '<div data-txsec="' + esc(T) + '"><div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
