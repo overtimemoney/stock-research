@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261216024304';
+var APP_BUILD = 'stock-research-20261216030322';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12123,6 +12123,18 @@ function closeTx() {
   if (ov) ov.hidden = true;
   setMainLock('tx', false);
 }
+/* A summary that failed to load says so, with a retry when a
+ * retry can help -- never a silent empty zone (Justin, 2026-12-15:
+ * "Where's the ai overview" on the NFLX transcript; same silent
+ * clear lived in the filing summary and the briefing). */
+function sumFailHtml(msg, retry) {
+  return '<div class="tx-sum-fail"><span>' + esc(msg) + '</span>' +
+    (retry ? '<button type="button" class="btn-ghost sum-retry">Retry</button>' : '') + '</div>';
+}
+function wireSumRetry(zone, fn) {
+  var b = zone && zone.querySelector('.sum-retry');
+  if (b) b.addEventListener('click', fn);
+}
 function txSumLockHtml() {
   return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Call summary</span>' +
     '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
@@ -12189,10 +12201,18 @@ async function loadTxSummary(T, Q) {
       bindProLock(z);
       return;
     }
-    z.innerHTML = '';
+    if (j && j.reason === 'capped') {
+      z.innerHTML = sumFailHtml('Today\u2019s call-summary allowance is used up. The full transcript is below.', false);
+      return;
+    }
+    z.innerHTML = sumFailHtml('The call summary didn\u2019t load.', true);
+    wireSumRetry(z, function () { loadTxSummary(T, Q); });
   } catch (e) {
     var z2 = $('tx-sum-zone');
-    if (z2) z2.innerHTML = '';
+    if (z2) {
+      z2.innerHTML = sumFailHtml('The call summary didn\u2019t load.', true);
+      wireSumRetry(z2, function () { loadTxSummary(T, Q); });
+    }
   }
 }
 
@@ -12417,11 +12437,18 @@ async function loadFilSummary(T) {
       bindProLock(z);
       return;
     }
-    filSumSession = { T: T, html: '', speech: '' };
-    z.innerHTML = '';
+    var filMsg = (j && j.reason === 'capped')
+      ? 'Today\u2019s filing-summary allowance is used up.'
+      : 'The filing summary didn\u2019t load.';
+    filSumSession = { T: T, html: sumFailHtml(filMsg, !(j && j.reason === 'capped')), speech: '' };
+    z.innerHTML = filSumSession.html;
+    wireSumRetry(z, function () { loadFilSummary(T); });
   } catch (e) {
     var z2 = $('fil-sum-zone');
-    if (z2) z2.innerHTML = '';
+    if (z2) {
+      z2.innerHTML = sumFailHtml('The filing summary didn\u2019t load.', true);
+      wireSumRetry(z2, function () { loadFilSummary(T); });
+    }
   }
 }
 
@@ -13044,11 +13071,15 @@ async function loadBriefingReal(d) {
       return;
     }
     briefSession = { T: d.ticker, speech: '' };
-    z.innerHTML = '';
+    z.innerHTML = sumFailHtml('The company briefing didn\u2019t load.', true);
+    wireSumRetry(z, function () { loadBriefingReal(d); });
   } catch (e) {
     briefLineStop();
     var z2 = $('sc-brief-zone');
-    if (z2) z2.innerHTML = '';
+    if (z2) {
+      z2.innerHTML = sumFailHtml('The company briefing didn\u2019t load.', true);
+      wireSumRetry(z2, function () { loadBriefingReal(d); });
+    }
   }
 }
 

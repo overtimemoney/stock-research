@@ -932,6 +932,8 @@ body.nav-back-on main { padding-top: calc(env(safe-area-inset-top) + 68px); }
 .tx-sum-lock { display: flex; align-items: center; gap: 8px; border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
 .tx-sum-lock-t { font-weight: 800; font-size: 15px; }
 .tx-sum-lock .btn-ghost { margin-left: auto; flex: none; }
+.tx-sum-fail { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; color: var(--muted); font-size: 14px; }
+.tx-sum-fail .btn-ghost { margin-left: auto; flex: none; }
 .fil-sum-h { display: flex; align-items: center; gap: 8px; }
 .fil-sum-h .fil-listen, .fil-sum-h .tx-listen, .fil-sum-h .brief-listen { margin-left: auto; flex: none; }
 .brief-sum.collapsed .brief-p { display: none; }
