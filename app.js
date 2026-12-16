@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261215003444';
+var APP_BUILD = 'stock-research-20261216000942';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4799,6 +4799,7 @@ function fitVerdictWords(root) {
 
 function renderScorecard(d) {
   lastStock = d;
+  noteCurTicker(d.ticker);
   var sc = scoreStock(d);
   var traj = epsTrajectory(d);
   var vClass = sc.verdict === 'Undervalued' ? 'undervalued' : (sc.verdict === 'Fairly valued' || sc.verdict === 'Value (cyclical peak risk)') ? 'fair' : 'overpriced';
@@ -5829,6 +5830,7 @@ function pjRestore(T) {
   pjDivYieldTicker = T; pjDivYield = isNum(s.divYield) ? s.divYield : null;
   pjCurPeTicker = T; pjCurPe = (isNum(s.curPe) && s.curPe > 0) ? s.curPe : null;
   $('pj-ticker').value = T;
+  noteCurTicker(T);
   pjMode = s.mode === 'rev' ? 'rev' : 'eps';
   pjSyncModeLabels();
   if (isNum(s.price)) $('pj-price').value = s.price;
@@ -6153,6 +6155,7 @@ function onPjPathEdit(e) {
 var pjPeNote = '', pjMultAuto = null;
 function fillProjection(d) {
   pjLoaded = d;
+  noteCurTicker(d.ticker);
   if (isNum(d.price)) $('pj-price').value = d.price;
   pjMode = pjModeFor(d);
   var rr = pjMode === 'rev' ? pjRevRows(d) : null;
@@ -8687,10 +8690,18 @@ function friendlyErr(e, fallback) {
   return m;
 }
 
-async function loadQm() {
+/* Generation guard: overlapping loads (autofill on Charts entry
+ * makes them likelier) must not let a slower earlier load land
+ * on top of a newer ticker. */
+var qmLoadSeq = 0;
+async function loadQm(knownT) {
+  var seq = ++qmLoadSeq;
   var rawQ = String(($('qm-ticker').value || '')).trim();
-  if (!rawQ) return;
-  var T = await resolveTickerInput(rawQ);
+  if (!rawQ && !knownT) return;
+  /* Autofill passes an already-resolved ticker: skip the fuzzy
+   * name resolution manual typing needs. */
+  var T = knownT || await resolveTickerInput(rawQ);
+  if (seq !== qmLoadSeq) return;
   if (T === null) { $('qm-status').innerHTML = '<span class="status err">' + esc(noMatchMsg(rawQ)) + '</span>'; shakeEl($('qm-ticker')); return; }
   if (!T) return;
   if (T !== rawQ.toUpperCase()) $('qm-ticker').value = T;
@@ -8700,14 +8711,17 @@ async function loadQm() {
   try {
     if (!qmStore[qmFreq]) {
       st.innerHTML = sklStatusHtml();
-      qmStore[qmFreq] = await withTimeout(fetchQMetrics(T, qmFreq), 45000,
+      var fetched = await withTimeout(fetchQMetrics(T, qmFreq), 45000,
         'Loading timed out for ' + T + ' — check the name or ticker and try again.');
+      if (seq !== qmLoadSeq) return;
+      qmStore[qmFreq] = fetched;
     }
     var d = qmData();
     st.textContent = d.ticker + ' \u00b7 last ' + d.periods.length + ' reported ' + (yearly ? 'years' : 'quarters');
     $('qm-body').hidden = false;
     renderQm();
   } catch (e) {
+    if (seq !== qmLoadSeq) return;
     $('qm-body').hidden = true;
     st.innerHTML = '<span class="status err">' + esc(friendlyErr(e, 'Couldn\u2019t load charts for ' + T + ' \u2014 the data source didn\u2019t answer. Check your connection and try again.')) + '</span>';
   }
@@ -15066,6 +15080,7 @@ function switchTab(name) {
    * hides it, so its scroll lock must release or every other tab
    * would stay frozen; coming back re-locks while it's still open. */
   setMainLock('qm', name === 'tools' && typeof qmMode !== 'undefined' && qmMode !== 'grid');
+  if (name === 'tools' && document.querySelector('#tool-charts.active')) qmAutofill();
   /* The glossary renders at init while its tab is hidden (getBBox is 0
    * there), so re-run the label fit once the tab is actually visible. */
   if (name === 'glossary' && typeof fitGlossText === 'function') fitGlossText();
@@ -15077,6 +15092,24 @@ function switchTab(name) {
  * live behind a sliding segmented bar, one tool per page. The last
  * tool used is remembered; jumps into the builder land on its page. */
 var TOOL_KEY = 'sr_tool_v1';
+/* Current ticker across Research / Projection Builder (Justin's
+ * ask, 2026-12-15): entering Charts autofills with whichever
+ * ticker he was most recently looking at in Research or the
+ * Projection Builder, and loads it -- no retyping, no stale
+ * ticker from the last Charts session. */
+var curTicker = null;
+function noteCurTicker(T) { if (T) curTicker = String(T).toUpperCase(); }
+function qmAutofill() {
+  var inp = $('qm-ticker');
+  if (!inp) return;
+  var T = curTicker ||
+    (lastStock && lastStock.ticker) ||
+    (($('pj-ticker') && $('pj-ticker').value) || '').trim().toUpperCase() || null;
+  if (!T) return;
+  if ((inp.value || '').trim().toUpperCase() === T && typeof qmStore !== 'undefined' && qmStore.ticker === T) return;
+  inp.value = T;
+  loadQm(T);
+}
 function setTool(name) {
   var names = ['pj', 'charts', 'cmp', 'cc', 'scr'];
   if (names.indexOf(name) === -1) name = 'pj';
@@ -15091,6 +15124,7 @@ function setTool(name) {
     if (pg) pg.classList.toggle('active', n === name);
   });
   if (name === 'scr') scrActivate();
+  if (name === 'charts') qmAutofill();
   var mn = document.querySelector('main');
   if (mn && document.querySelector('#tab-tools.active')) mn.scrollTop = 0;
 }
