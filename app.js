@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261216000942';
+var APP_BUILD = 'stock-research-20261216021603';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -7521,34 +7521,42 @@ async function fetchSegmentsApp(T) {
 /* Any row of the StockAnalysis ratios table by fiscal year (the PE
  * version, parseSAPeByYear, feeds the Projection Builder; this one
  * also reads PS Ratio for the Charts tool). */
+/* Fiscal-year multiples plus the table's 'Current' column --
+ * today's trailing multiple. The fiscal columns only cover
+ * completed fiscal years, so without Current the chart's newest
+ * bar is last fiscal year and this year's multiple is missing
+ * (Justin's catch, 2026-12-15: Dec 2026, newest bar 2025). */
 function parseSARatioByYear(html, label) {
-  var out = [];
-  if (!html) return out;
+  var out = [], current = null;
+  if (!html) return { series: out, current: current };
   saTables(html).forEach(function (rows) {
     if (!rows.length || rows[0][0] !== 'Fiscal Year' || out.length) return;
     var row = null;
     rows.forEach(function (r) { if (r[0] === label) row = r; });
     if (!row) return;
     for (var i = 1; i < rows[0].length; i++) {
-      if (rows[0][i] === 'Current') continue;
-      var ym = String(rows[0][i]).match(/(\d{4})/);
       var v = parseNum(row[i]);
+      if (rows[0][i] === 'Current') {
+        if (isNum(v) && v > 0 && v < 1000) current = v;
+        continue;
+      }
+      var ym = String(rows[0][i]).match(/(\d{4})/);
       if (ym && isNum(v) && v > 0 && v < 1000) out.push({ fy: parseInt(ym[1], 10), v: v });
     }
   });
   out.sort(function (a, b) { return a.fy - b.fy; });
-  return out;
+  return { series: out, current: current };
 }
 
 async function fetchRatiosByYear(T) {
-  var cache = lsGet('sr_ratios_v2', {});
+  var cache = lsGet('sr_ratios_v3', {});
   var day = new Date().toDateString();
   if (cache[T] && cache[T].day === day) {
     var cd = cache[T].data;
     if (cd && !cd.extended) {
       var exd = null;
       try { exd = await extendRatios(T, cd); } catch (e) {}
-      if (exd) { cache[T].data = exd; lsSet('sr_ratios_v2', cache); }
+      if (exd) { cache[T].data = exd; lsSet('sr_ratios_v3', cache); }
     }
     return cache[T].data;
   }
@@ -7558,7 +7566,7 @@ async function fetchRatiosByYear(T) {
       timeout: 25000, validate: function (t) { return t.indexOf('PE Ratio') !== -1; }
     });
     var pe = parseSARatioByYear(html, 'PE Ratio'), ps = parseSARatioByYear(html, 'PS Ratio');
-    if (pe.length || ps.length) data = { pe: pe, ps: ps };
+    if (pe.series.length || ps.series.length) data = { pe: pe.series, ps: ps.series, peCurrent: pe.current, psCurrent: ps.current };
   } catch (e) {}
   if (data) {
     var ex2 = null;
@@ -7566,7 +7574,7 @@ async function fetchRatiosByYear(T) {
     if (ex2) data = ex2;
   }
   cache[T] = { day: day, data: data };
-  lsSet('sr_ratios_v2', cache);
+  lsSet('sr_ratios_v3', cache);
   return data;
 }
 
@@ -7576,25 +7584,28 @@ async function fetchRatiosByYear(T) {
  * the multiples are trailing-twelve-month based. Points run
  * oldest-first like every other Charts series. */
 function parseSARatioByQuarter(html, label) {
-  var out = [];
-  if (!html) return out;
+  var out = [], current = null;
+  if (!html) return { series: out, current: current };
   saTables(html).forEach(function (rows) {
     if (!rows.length || rows[0][0] !== 'Fiscal Quarter' || out.length) return;
     var row = null;
     rows.forEach(function (r) { if (r[0] === label) row = r; });
     if (!row) return;
     for (var i = 1; i < rows[0].length; i++) {
-      if (rows[0][i] === 'Current') continue;
       var v = parseNum(row[i]);
+      if (rows[0][i] === 'Current') {
+        if (isNum(v) && v > 0 && v < 1000) current = v;
+        continue;
+      }
       if (isNum(v) && v > 0 && v < 1000) out.push({ q: rows[0][i], v: v });
     }
   });
   out.reverse();
-  return out;
+  return { series: out, current: current };
 }
 
 async function fetchRatiosByQuarter(T) {
-  var cache = lsGet('sr_ratios_q_v1', {});
+  var cache = lsGet('sr_ratios_q_v2', {});
   var day = new Date().toDateString();
   if (cache[T] && cache[T].day === day) return cache[T].data;
   var data = null;
@@ -7603,10 +7614,10 @@ async function fetchRatiosByQuarter(T) {
       timeout: 25000, validate: function (t) { return t.indexOf('PE Ratio') !== -1; }
     });
     var pe = parseSARatioByQuarter(html, 'PE Ratio'), ps = parseSARatioByQuarter(html, 'PS Ratio');
-    if (pe.length || ps.length) data = { pe: pe, ps: ps };
+    if (pe.series.length || ps.series.length) data = { pe: pe.series, ps: ps.series, peCurrent: pe.current, psCurrent: ps.current };
   } catch (e) {}
   cache[T] = { day: day, data: data };
-  lsSet('sr_ratios_q_v1', cache);
+  lsSet('sr_ratios_q_v2', cache);
   return data;
 }
 
@@ -7902,9 +7913,14 @@ function renderQmRatios(key) {
     note.textContent = (isQ ? 'Quarter-by-quarter' : 'Year-by-year') + ' multiples come from the StockAnalysis ratios table.';
     return;
   }
-  var pts = isQ
-    ? qmTail(series.map(function (p) { return { label: p.q, value: p.v, kind: 'actual', axis: qmShortQ(p.q) }; }), qmWin * 4)
-    : qmTail(series.map(function (p) { return { label: 'FY ' + p.fy, value: p.v, kind: 'actual', axis: String(p.fy) }; }), qmWin);
+  var allPts = isQ
+    ? series.map(function (p) { return { label: p.q, value: p.v, kind: 'actual', axis: qmShortQ(p.q) }; })
+    : series.map(function (p) { return { label: 'FY ' + p.fy, value: p.v, kind: 'actual', axis: String(p.fy) }; });
+  /* This year's multiple: today's trailing value as a final
+   * 'Now' bar after the last completed fiscal period. */
+  var cur = data[base + 'Current'];
+  if (isNum(cur)) allPts.push({ label: 'Current', value: cur, kind: 'actual', axis: 'Now' });
+  var pts = qmTail(allPts, isQ ? qmWin * 4 : qmWin);
   /* Average over the shown period (Justin's ask, 2026-11-24): a
    * little number above the chart, over exactly the bars on
    * screen (the window trim already ran). */
@@ -8303,7 +8319,9 @@ function renderQmGrid() {
       var series = ratios[cfg[1]] || [];
       if (!series.length) return;
       var pts = series.map(function (p) { return { label: String(p.fy), value: p.v }; });
-      valCards.push(qmCardHtml(cfg[0], cfg[2], QM_METRICS[cfg[0]].fmt(series[series.length - 1].v), qmMiniBarsSVG(qmTail(pts, qmWin)), false));
+      var cur = ratios[cfg[1] + 'Current'];
+      if (isNum(cur)) pts.push({ label: 'Now', value: cur });
+      valCards.push(qmCardHtml(cfg[0], cfg[2], QM_METRICS[cfg[0]].fmt(isNum(cur) ? cur : series[series.length - 1].v), qmMiniBarsSVG(qmTail(pts, qmWin)), false));
     });
   }
   var ratiosQ = qmEnsure('ratiosQ', fetchRatiosByQuarter);
@@ -8313,7 +8331,9 @@ function renderQmGrid() {
       var series = ratiosQ[cfg[1]] || [];
       if (!series.length) return;
       var pts = series.map(function (p) { return { label: p.q, value: p.v }; });
-      valCards.push(qmCardHtml(cfg[0], cfg[2], QM_METRICS[cfg[0]].fmt(series[series.length - 1].v), qmMiniBarsSVG(qmTail(pts, qmWin * 4)), false));
+      var cur = ratiosQ[cfg[1] + 'Current'];
+      if (isNum(cur)) pts.push({ label: 'Now', value: cur });
+      valCards.push(qmCardHtml(cfg[0], cfg[2], QM_METRICS[cfg[0]].fmt(isNum(cur) ? cur : series[series.length - 1].v), qmMiniBarsSVG(qmTail(pts, qmWin * 4)), false));
     });
   }
   groups.push(['Valuation', valCards]);
