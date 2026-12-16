@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261216021603';
+var APP_BUILD = 'stock-research-20261216024304';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12066,7 +12066,7 @@ function txLabelText(payload) {
 async function loadTxSection(d) {
   var T = d && d.ticker;
   if (!T) return;
-  var payload = null;
+  var payload = null, capped = false;
   var e = txEntry(T);
   if (e) payload = { ok: true, quarter: e.quarter, displayQuarter: e.displayQuarter, reportedDate: e.reportedDate, data: e.data };
   else {
@@ -12074,12 +12074,23 @@ async function loadTxSection(d) {
       var r = await fetch(TX_URL + '?t=' + encodeURIComponent(T) + (d.earnNext ? '&earnNext=' + encodeURIComponent(d.earnNext) : ''));
       var jj = await r.json();
       if (jj && jj.ok) { payload = jj; txSave(T, jj); }
+      else if (jj && (jj.reason === 'cap' || jj.reason === 'throttled')) capped = true;
     } catch (err) {}
   }
   if (!lastStock || lastStock.ticker !== T) return;
   var box = document.querySelector('[data-txsec="' + T + '"]');
   if (!box) return;
-  if (!payload) { box.remove(); return; }
+  if (!payload) {
+    /* Budget spent is not "no transcript exists": say so in place
+     * instead of silently removing the section (Justin, 2026-12-15:
+     * "Where's the earnings call transcript"). Genuine nodata
+     * still removes it. */
+    if (capped) {
+      box.innerHTML = '<div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
+        '<div class="card tx-card"><div class="tx-meta">Today\u2019s transcript allowance is used up. It loads after the 7 PM reset.</div></div>';
+    } else box.remove();
+    return;
+  }
   box.innerHTML = '<div class="section-h">Latest earnings <span class="gold-text">call</span></div>' +
     '<div class="card tx-card"><div class="tx-meta">' + esc(txLabelText(payload)) + ' earnings call \u00b7 ' + payload.data.transcript.length + ' speaker turns</div>' +
     '<button type="button" class="btn-ghost tx-open">Read the transcript</button></div>';
