@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261216030804';
+var APP_BUILD = 'stock-research-20261217231043';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4631,6 +4631,7 @@ function radarFlexHtml(axes, cliff, mini) {
 }
 function radarCount(axes) { return axes.filter(function (a) { return isNum(a.score); }).length; }
 function radarCardHtml(d) {
+  if (d.partial) return '';
   var axes = radarAxes(d);
   if (radarCount(axes) < 3) return '';
   return '<div class="section-h">At a glance' + infoDot('radar') + '</div>' + infoText('radar') +
@@ -4750,6 +4751,14 @@ function overallCachedCagr(ticker, curPrice) {
   return { cagr: null, stale: false };
 }
 function overallHtml(id, d) {
+  /* While the slow stage is still loading, most scoring factors
+   * have no data yet and the scaled score is fiction (SOUN showed
+   * Value 100/100 off one factor, 2026-12-17). Scores wait for
+   * the full load; the final render replaces this. */
+  if (d.partial) {
+    return '<div class="sc-overall"><span class="sc-proj-l"><b>Overall score</b></span>' +
+      '<span class="sc-overall-v sc-proj-stale" id="' + id + '">\u2026</span></div>';
+  }
   var cc = overallCachedCagr(d.ticker, d.price);
   var v = overallScore(d, cc.cagr);
   if (v === null) return '';
@@ -4757,6 +4766,7 @@ function overallHtml(id, d) {
     '<span class="sc-overall-v' + (cc.stale ? ' sc-proj-stale' : '') + '" id="' + id + '"' + scanScoreStyle(v) + '>' + v + '</span></div>';
 }
 function overallFill(id, d) {
+  if (d.partial) return;
   var saved = pjSavedCagr(d.ticker, d.price);
   function done(cg) {
     var el = $(id);
@@ -4829,7 +4839,10 @@ function renderScorecard(d) {
   }
   html += fvBarHtml(d);
 
-  if (sc.score != null) {
+  if (d.partial) {
+    html += '<div class="verdict loading"><div><div class="v-label">Valuation verdict</div>' +
+      '<div class="v-word">Scoring\u2026</div></div></div>';
+  } else if (sc.score != null) {
     html += '<div class="verdict ' + vClass + '"><div><div class="v-label">Valuation verdict</div>' +
       '<div class="v-word">' + esc(sc.verdict) + '</div></div>' +
       '<button type="button" class="v-score pts-btn" data-mathbtn data-mathtarget="math-vscore" aria-expanded="false">' + sc.score + '<small> / 100</small></button></div>';
@@ -4858,7 +4871,10 @@ function renderScorecard(d) {
   }
 
   var rk = riskScore(d);
-  if (rk.score != null) {
+  if (d.partial) {
+    html += '<div class="verdict loading"><div><div class="v-label">Safety score</div>' +
+      '<div class="v-word">Scoring\u2026</div></div></div>';
+  } else if (rk.score != null) {
     var sf = safetyOf(rk);
     var rClass = safetyClass(sf);
     html += '<div class="verdict ' + rClass + '"><div><div class="v-label">Safety score</div>' +
@@ -11352,7 +11368,13 @@ function renderOverview(d, item) {
       (d.price <= item.target ? 'price is at or below it' : fmtNum(above, 1) + '% above it') + '.</p>';
   }
   html += fvBarHtml(d);
-  if (sc.score != null) {
+  if (d.partial) {
+    html += '<div class="verdict loading"><div><div class="v-label">Valuation verdict</div>' +
+      '<div class="v-word">Scoring\u2026</div></div></div>' +
+      '<div class="verdict loading"><div><div class="v-label">Safety score</div>' +
+      '<div class="v-word">Scoring\u2026</div></div></div>';
+  }
+  if (!d.partial && sc.score != null) {
     var vClass = sc.verdict === 'Undervalued' ? 'undervalued' : (sc.verdict === 'Fairly valued' || sc.verdict === 'Value (cyclical peak risk)') ? 'fair' : 'overpriced';
     html += '<div class="verdict ' + vClass + '"><div><div class="v-label">Valuation verdict</div>' +
       '<div class="v-word">' + esc(sc.verdict) + '</div></div>' +
@@ -11366,7 +11388,7 @@ function renderOverview(d, item) {
     if (sc.cycCapped) ovScMath += ' Capped at 70: cyclical severity ' + fmtNum(sc.severity, 2) + ' is 0.5 or higher (peak-earnings risk).';
     html += '<div class="math-box banner-math" id="math-ovv" hidden>' + esc(ovScMath) + '</div>';
   }
-  if (rk.score != null) {
+  if (!d.partial && rk.score != null) {
     var ovSf = safetyOf(rk);
     var rClass = safetyClass(ovSf);
     html += '<div class="verdict ' + rClass + '"><div><div class="v-label">Safety score</div>' +
@@ -11382,7 +11404,7 @@ function renderOverview(d, item) {
     html += '<div class="math-box banner-math" id="math-ovr" hidden>' + esc(ovRkMath) + '</div>';
   }
   var ovAxes = radarAxes(d);
-  if (radarCount(ovAxes) >= 3) {
+  if (!d.partial && radarCount(ovAxes) >= 3) {
     html += '<div class="section-h" style="margin-top:12px">At a glance</div>' + radarFlexHtml(ovAxes, cliffFlag(d), true);
   }
   var pw = epsProfitWarning(d);

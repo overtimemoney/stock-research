@@ -2,7 +2,7 @@
  * like a native app. Live data requests (cross-origin) always go to
  * the network; only same-origin shell files are cached.
  * Bump CACHE when shipping changes so clients fetch the new version. */
-var CACHE = 'stock-research-20261216030804';
+var CACHE = 'stock-research-20261217231043';
 var FILES = [
   './',
   './index.html',
