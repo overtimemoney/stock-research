@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219200716';
+var APP_BUILD = 'stock-research-20261219202513';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -15646,8 +15646,8 @@ function initApp() {
     var email = uid && un ? String(un.textContent || '').trim() : '';
     var pro = false;
     try { pro = srPro(); } catch (e) {}
-    /* Guest state (2026-12-06): a device that took the first-run
-     * "Continue without an account" exit (sr_guest_v1) and never
+    /* Guest state (2026-12-06; entry closed 2026-12-19): a device
+     * that took the former first-run guest exit (sr_guest_v1) and never
      * signed in gets guest copy here, and the gold button becomes
      * the convert path — its click already routes a signed-out
      * user to the sign-in/sign-up form, whose afterSignIn
@@ -16553,7 +16553,7 @@ if (typeof document !== 'undefined' && document.getElementById) {
     showAuthState();
     if (!currentUser) return;
     /* A session ends guest mode (2026-12-06): a tester who took
-     * the "Continue without an account" exit and later creates an
+     * the former guest exit and later creates an
      * account is an account holder from here on — drop the
      * sr_guest_v1 flag so a later sign-out reads as signed out,
      * not as a guest. */
@@ -18167,18 +18167,15 @@ window.srOnbFrac = function (stage) {
    * commitment tap no longer completes the flow — it lands on the
    * account screen, and only an established session completes it
    * (finishAccount -> completeFlow / completeSkip, unchanged).
-   * Guest exit added 2026-12-06 (Justin's call — the link is going
-   * out to testers and the hard gate blocks them): the account
-   * screen also offers "Continue without an account", which
-   * completes the flow as a guest (finishAsGuest). The choice is
-   * remembered in sr_guest_v1 (LOCAL-ONLY, never synced). */
+   * A guest exit for testers ran 2026-12-06 to 2026-12-19, when
+   * Justin closed it ("close that option" — nobody had signed up,
+   * and the account is required again). Devices that already took
+   * it keep sr_guest_v1 (LOCAL-ONLY, never synced), stay in the
+   * app, and keep their Settings -> Account convert path; only
+   * the entry affordance and its completion path are gone. */
   var acctMode = 'signup'; /* 'signup' | 'signin' */
   var acctPoll = null;
   var acctDone = false;
-  var GUEST_KEY = 'sr_guest_v1';
-  function markGuest() {
-    try { localStorage.setItem(GUEST_KEY, JSON.stringify({ ts: Date.now() })); } catch (e) {}
-  }
 
   function readGoal() {
     try { var r = localStorage.getItem(GOAL_KEY); return r ? JSON.parse(r) : null; }
@@ -18738,12 +18735,11 @@ window.srOnbFrac = function (stage) {
    * was no skip, no dismiss and no other exit — the overlay
    * stayed up until a session existed, and the flow's own
    * completions (completeFlow / completeSkip) ran only from
-   * finishAccount. GUEST EXIT (2026-12-06, Justin's explicit
-   * override — testers are being sent the link): the form now
-   * also carries a quiet "Continue without an account" button;
-   * finishAsGuest runs the same completions with no session, no
-   * 'sr-signup' and no sync, and marks the device a guest in
-   * sr_guest_v1 so the gate never re-blocks it.
+   * finishAccount. (A guest exit for testers ran here
+   * 2026-12-06 to 2026-12-19; Justin closed it, so the hard gate
+   * is whole again. Existing guests are untouched: their stage
+   * is already 'done', so they never see this screen, and their
+   * Settings convert path still works.)
    * The form is this module's own rendering, but every auth call
    * goes through window.srAuth — the sync module's client, its
    * afterSignIn funnel (beta claim, Pro refresh, reconcile) and
@@ -18794,7 +18790,7 @@ window.srOnbFrac = function (stage) {
       (signingIn ? 'Sign in' : 'Create account') + '</button>' +
       '<button type="button" class="fr-acct-toggle" id="fr-acct-toggle">' +
       (signingIn ? 'New to Mispriced? Create an account' : 'I already have an account') + '</button>' +
-      '<button type="button" class="fr-acct-toggle" id="fr-acct-guest">Continue without an account</button></div>';
+      '</div>';
     body.innerHTML = h;
     overlay.hidden = false;
     holdScroll();
@@ -18815,8 +18811,6 @@ window.srOnbFrac = function (stage) {
       acctMode = (acctMode === 'signup') ? 'signin' : 'signup';
       renderAccountForm();
     });
-    var gs = document.getElementById('fr-acct-guest');
-    if (gs) gs.addEventListener('click', finishAsGuest);
   }
 
   function paintAcctOAuth() {
@@ -18962,27 +18956,6 @@ window.srOnbFrac = function (stage) {
     acctDone = true;
     stopAcctPoll();
     fireSignup();
-    if (pendingSkip) completeSkip(); else completeFlow();
-  }
-
-  /* The guest exit (2026-12-06): completes the flow exactly like
-   * finishAccount, minus everything account-bound. Deliberately
-   * NO fireSignup — no beta claim, no Pro refresh: a guest is a
-   * regular-tier user with no session, so the written outputs
-   * stay Pro-gated and the Worker's account-token routes stay
-   * closed, exactly as for any signed-out user. No sync either:
-   * the sync layer only pushes for a signed-in user, so a
-   * guest's data lives on-device in localStorage. The completion
-   * writes stage 'done', so a returning guest is never re-gated;
-   * sr_guest_v1 remembers the choice and Settings -> Account
-   * offers the sign-in that converts them later (the standard
-   * afterSignIn reconcile then carries their on-device data into
-   * the account, same as any fresh sign-up). */
-  function finishAsGuest() {
-    if (acctDone) return;
-    acctDone = true;
-    stopAcctPoll();
-    markGuest();
     if (pendingSkip) completeSkip(); else completeFlow();
   }
 
