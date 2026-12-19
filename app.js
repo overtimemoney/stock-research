@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219053722';
+var APP_BUILD = 'stock-research-20261219200716';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4391,6 +4391,10 @@ function swotPayload(d) {
     industry: d.industry || '',
     metrics: aiMetricsText(d)
   };
+  /* Next earnings date rides along so the Worker can retire the
+   * shared Deep Dive when a release lands (30-day freshness,
+   * 2026-12-19). */
+  if (d.earnNext) payload.earnNext = d.earnNext;
   var suid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
   if (suid) payload.uid = 'u:' + suid;
   return payload;
