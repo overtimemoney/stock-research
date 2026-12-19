@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219202513';
+var APP_BUILD = 'stock-research-20261219205326';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4841,6 +4841,7 @@ function fitVerdictWords(root) {
   }
 }
 
+var scPaintState = null;
 function renderScorecard(d) {
   lastStock = d;
   noteCurTicker(d.ticker);
@@ -5065,6 +5066,15 @@ function renderScorecard(d) {
     '. Figures can differ slightly between sources and from your broker. Research tool, not financial advice.</p>';
   html += '</div>';
   $('score-result').innerHTML = html;
+  /* Entrance motion (2026-12-19): a new ticker's first paint rises
+   * in staggered; partial-to-full crossfades; same-ticker repaints
+   * (edit target, remove) stay still. */
+  var scCard = document.querySelector('#score-result .card');
+  if (scCard) {
+    if (!scPaintState || scPaintState.ticker !== d.ticker) scCard.classList.add('sc-enter');
+    else if (scPaintState.partial && !d.partial) scCard.classList.add('sc-settle');
+  }
+  scPaintState = { ticker: d.ticker, partial: !!d.partial };
   fitVerdictWords($('score-result'));
   $('score-empty').style.display = 'none';
   projStripFill('sc-proj', d.ticker);

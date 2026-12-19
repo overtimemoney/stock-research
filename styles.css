@@ -1766,3 +1766,34 @@ a.set-row { text-decoration: none; }
 .tour-count { font-size: 15px; font-weight: 700; color: var(--muted); }
 .tour-next { padding: 10px 22px; }
 .tour-next:disabled { opacity: .5; cursor: default; }
+
+/* Scorecard entrance (Justin's ask, 2026-12-19: loading used to
+ * jump to fill the page). First paint of a ticker: sections fade
+ * and rise 8px, staggered 40ms, ease-out; past the eighth block
+ * they land together so nobody waits on a cascade. Partial-to-full
+ * (scores landing) crossfades the card so the height change reads
+ * as a settle. Score bars grow from the left. Late zones (briefing,
+ * deep dive, news, similar) fade-rise as they fill instead of
+ * popping. All of it off under reduced motion. */
+@keyframes sc-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sc-fade { from { opacity: .35; } to { opacity: 1; } }
+@keyframes sc-bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+#score-result .card.sc-enter > * { animation: sc-rise .3s cubic-bezier(.16,1,.3,1) both; }
+#score-result .card.sc-enter > *:nth-child(2) { animation-delay: .04s; }
+#score-result .card.sc-enter > *:nth-child(3) { animation-delay: .08s; }
+#score-result .card.sc-enter > *:nth-child(4) { animation-delay: .12s; }
+#score-result .card.sc-enter > *:nth-child(5) { animation-delay: .16s; }
+#score-result .card.sc-enter > *:nth-child(6) { animation-delay: .2s; }
+#score-result .card.sc-enter > *:nth-child(7) { animation-delay: .24s; }
+#score-result .card.sc-enter > *:nth-child(8) { animation-delay: .28s; }
+#score-result .card.sc-enter > *:nth-child(n+9) { animation-delay: .3s; }
+#score-result .card.sc-settle { animation: sc-fade .22s ease-out both; }
+#score-result .card.sc-enter .score-bar > div,
+#score-result .card.sc-settle .score-bar > div { transform-origin: left center; animation: sc-bar-grow .45s cubic-bezier(.16,1,.3,1) both; }
+#sc-brief-zone > *, #ai-swot-zone > *, [data-stocknews="sc"] > *, [data-similar] > * { animation: sc-rise .24s cubic-bezier(.16,1,.3,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  #score-result .card.sc-enter > *, #score-result .card.sc-settle,
+  #score-result .card.sc-enter .score-bar > div,
+  #score-result .card.sc-settle .score-bar > div,
+  #sc-brief-zone > *, #ai-swot-zone > *, [data-stocknews="sc"] > *, [data-similar] > * { animation: none; }
+}
