@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219052841';
+var APP_BUILD = 'stock-research-20261219053722';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -498,6 +498,28 @@ async function fetchStock(ticker, opts) {
     });
     var rp = parseSAForecast(html);
     if (rp.length >= 3) { d.revPath = rp; d.sources.push('StockAnalysis'); }
+    /* EPS estimate path fallback (2026-12-19): the multi-year
+     * consensus path comes from Nasdaq alone, and when Nasdaq
+     * refuses (520 through the relay that night) the trajectory
+     * collapsed to TTM + one Finviz estimate (Justin's QCOM
+     * screenshot). This same page's summary sentences carry this
+     * year + next year EPS -- two estimate years instead of
+     * Nasdaq's four, but a real path. Only fills when Nasdaq
+     * gave nothing. */
+    if (!d.epsForecasts || !d.epsForecasts.length) {
+      var pair = parseSAEpsSummary(html);
+      if (pair) {
+        var estYears = rp.filter(function (r) { return r.est; })
+          .map(function (r) { var m = String(r.label).match(/(\d{4})/); return m ? parseInt(m[1], 10) : null; })
+          .filter(isNum);
+        var y0 = estYears.length ? estYears[0] : new Date().getFullYear();
+        d.epsForecasts = [
+          { fiscalEnd: String(y0), eps: pair.cur },
+          { fiscalEnd: String(y0 + 1), eps: pair.nxt }
+        ];
+        d.sources.push('StockAnalysis estimates');
+      }
+    }
   } catch (e) { d.errors.push('Revenue path: ' + e.message); } };
 
   // --- StockAnalysis annual statements: yearly EPS + margins for
@@ -2540,7 +2562,7 @@ function epsPoints(d) {
     pts.push({ label: 'FY' + yr, eps: f.eps, kind: 'est', n: f.n, hi: f.high, lo: f.low });
   });
   if (pts.length < 2 && isNum(d.epsNextY)) {
-    pts.push({ label: 'Next yr est', eps: d.epsNextY, kind: 'est' });
+    pts.push({ label: 'Next yr', eps: d.epsNextY, kind: 'est' });
   }
   return pts;
 }
