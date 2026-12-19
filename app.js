@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261217231043';
+var APP_BUILD = 'stock-research-20261219052656';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4750,6 +4750,14 @@ function overallCachedCagr(ticker, curPrice) {
   if (stale && isNum(stale.cagr)) return { cagr: stale.cagr, stale: true };
   return { cagr: null, stale: false };
 }
+/* Verdict-card skeleton while scoring (Justin's ask, 2026-12-19:
+ * loading skeletons, not "Scoring..." cards). Same footprint as
+ * the real banner + score bar so nothing jumps when data lands. */
+function verdictSklHtml(label) {
+  return '<div class="verdict loading" aria-hidden="true"><div><div class="v-label">' + esc(label) + '</div>' +
+    '<div class="skl skl-vword"></div></div><div class="skl skl-vscore"></div></div>' +
+    '<div class="skl skl-scorebar" aria-hidden="true"></div>';
+}
 function overallHtml(id, d) {
   /* While the slow stage is still loading, most scoring factors
    * have no data yet and the scaled score is fiction (SOUN showed
@@ -4757,7 +4765,7 @@ function overallHtml(id, d) {
    * the full load; the final render replaces this. */
   if (d.partial) {
     return '<div class="sc-overall"><span class="sc-proj-l"><b>Overall score</b></span>' +
-      '<span class="sc-overall-v sc-proj-stale" id="' + id + '">\u2026</span></div>';
+      '<span class="skl skl-overall" id="' + id + '" aria-hidden="true"></span></div>';
   }
   var cc = overallCachedCagr(d.ticker, d.price);
   var v = overallScore(d, cc.cagr);
@@ -4840,8 +4848,7 @@ function renderScorecard(d) {
   html += fvBarHtml(d);
 
   if (d.partial) {
-    html += '<div class="verdict loading"><div><div class="v-label">Valuation verdict</div>' +
-      '<div class="v-word">Scoring\u2026</div></div></div>';
+    html += verdictSklHtml('Valuation verdict');
   } else if (sc.score != null) {
     html += '<div class="verdict ' + vClass + '"><div><div class="v-label">Valuation verdict</div>' +
       '<div class="v-word">' + esc(sc.verdict) + '</div></div>' +
@@ -4872,8 +4879,7 @@ function renderScorecard(d) {
 
   var rk = riskScore(d);
   if (d.partial) {
-    html += '<div class="verdict loading"><div><div class="v-label">Safety score</div>' +
-      '<div class="v-word">Scoring\u2026</div></div></div>';
+    html += verdictSklHtml('Safety score');
   } else if (rk.score != null) {
     var sf = safetyOf(rk);
     var rClass = safetyClass(sf);
@@ -11369,10 +11375,7 @@ function renderOverview(d, item) {
   }
   html += fvBarHtml(d);
   if (d.partial) {
-    html += '<div class="verdict loading"><div><div class="v-label">Valuation verdict</div>' +
-      '<div class="v-word">Scoring\u2026</div></div></div>' +
-      '<div class="verdict loading"><div><div class="v-label">Safety score</div>' +
-      '<div class="v-word">Scoring\u2026</div></div></div>';
+    html += verdictSklHtml('Valuation verdict') + verdictSklHtml('Safety score');
   }
   if (!d.partial && sc.score != null) {
     var vClass = sc.verdict === 'Undervalued' ? 'undervalued' : (sc.verdict === 'Fairly valued' || sc.verdict === 'Value (cyclical peak risk)') ? 'fair' : 'overpriced';
