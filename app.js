@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219052656';
+var APP_BUILD = 'stock-research-20261219052841';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -10368,6 +10368,10 @@ async function scanFetchShared(ixKey, maxAgeMs) {
     if (!resp.ok) return null;
     var p = await resp.json();
     if (!p || !p.asOf || !p.recs || !Array.isArray(p.top)) return null;
+    /* An empty Top 10 is a failed pass, not today's board
+     * (2026-12-19): reject it like a stale payload so the last
+     * checked lists stand instead of adopting an empty board. */
+    if (!p.top.length) return null;
     /* Adoption's window is 48h: never adopt a pass as today's once
      * it is older than that. Callers that legitimately show the
      * last completed scan under its own date (the onboarding proof
