@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261219205326';
+var APP_BUILD = 'stock-research-20261220051423';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1840,20 +1840,10 @@ function ceoBlockHtml(d) {
  * dropdown named More, contents always expanded inside it. The
  * earnings line additionally appears OUTSIDE the dropdown when its
  * date is known for sure (earnEst false) — see renderScorecard. */
-function moreLockHtml() {
-  return '<div class="more-lock">' +
-    '<div class="pro-lock-top"><span class="earn-line ceo-line">More</span><span class="pro-pill">PRO</span></div>' +
-    '<p class="fineprint">CEO background, how it makes money, moat, competitors and market size \u2014 the full company picture.</p>' +
-    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
-}
 function moreBlockHtml(d) {
   if (!d) return '';
-  /* More is a Pro feature (Justin's call, 2026-11-28): the CEO
-   * background, How it makes money, Moat, Competitors and Market
-   * size sit behind the same entitlement as the Deep Dive. Beta
-   * members are regular tier (his call later that day) -- Pro is
-   * by grant only, so most accounts see the lock. */
-  if (!srPro()) return moreLockHtml();
+  /* More is open to everyone (Justin's call, 2026-12-20): nothing
+   * in the app is locked while in beta. */
   var secs = '';
   var earnSec = earnLineHtml(d);
   if (earnSec) secs += '<div class="more-sec">' + earnSec + '</div>';
@@ -4221,7 +4211,14 @@ var FILSUM_URL = 'https://api.mispricedstocks.app/filing-summary';
 var BRIEF_URL = 'https://api.mispricedstocks.app/briefing';
 var PRO_CHECK_URL = 'https://api.mispricedstocks.app/pro-check';
 var PRO_KEY = 'sr_pro_v1';
-function srPro() { var p = lsGet(PRO_KEY, null); return !!(p && p.pro); }
+/* Beta pricing (Justin's call, 2026-12-20): no tiers and nothing
+ * to unlock -- one paid tier will gate app access at launch, and
+ * the app is completely free while in beta. Every written output
+ * is open to every signed-in user. The entitlement plumbing
+ * (sr_pro_v1 cache, /pro-check, Worker grants) stays dormant so
+ * the launch gate can switch on later; srPro() answers true for
+ * everyone until then. */
+function srPro() { return true; }
 /* Sign-in gate (2026-12-02): the Worker's AI-generation and
  * accumulated-data routes (Deep Dive, the More-section reads, call
  * and filing summaries, score history, alerts) now require the
@@ -4245,53 +4242,25 @@ async function refreshProStatus() {
     lsSet(PRO_KEY, { pro: !!(j && j.pro), ts: Date.now() });
   } catch (e) { /* keep the cached answer */ }
 }
+/* Sign-in card: the only "lock" left in beta. The written outputs
+ * are free for every signed-in user; a signed-out device (an old
+ * guest session) is asked to sign in so the Worker will serve
+ * them. There is nothing to buy or unlock. */
 function proLockHtml(title, line) {
-  return '<div class="card pro-lock"><div class="pro-lock-top"><span class="pro-pill">PRO</span><span class="pro-lock-title">' + esc(title) + '</span></div>' +
-    '<p class="fineprint">' + esc(line) + '</p>' +
-    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+  return '<div class="card pro-lock"><div class="pro-lock-top"><span class="pro-lock-title">' + esc(title) + '</span></div>' +
+    '<p class="fineprint">' + esc(line) + ' Free while in beta \u2014 sign in to read it.</p>' +
+    '<button type="button" class="btn-ghost lock-signin">Sign in</button></div>';
 }
 function bindProLock(scope) {
   if (!scope) return;
-  var b = scope.querySelector('.pro-unlock');
-  if (b) b.addEventListener('click', function () { openProSheet(); });
+  var b = scope.querySelector('.lock-signin');
+  if (b) b.addEventListener('click', function () { showSigninSheet(); });
 }
-function openProSheet() {
-  var ov = $('pro-overlay'), body = $('pro-body');
-  if (!ov || !body) return;
-  body.innerHTML = proSheetHtml();
-  var si = $('pro-signin'), ck = $('pro-check-btn');
-  if (si) si.addEventListener('click', function () { closeProSheet(); showSigninSheet(); });
-  if (ck) ck.addEventListener('click', async function () {
-    ck.disabled = true; ck.textContent = 'Checking\u2026';
-    await refreshProStatus();
-    window.__proCheckNote = srPro() ? '' : 'Checked just now \u2014 no Pro on this account yet.';
-    openProSheet();
-  });
-  ov.hidden = false;
-  setMainLock('pro', true);
-}
-function closeProSheet() {
-  var ov = $('pro-overlay');
-  if (ov) ov.hidden = true;
-  setMainLock('pro', false);
-}
-function proSheetHtml() {
-  var inc = '<div class="pro-inc">' +
-    '<div class="pro-inc-row"><div class="pro-inc-t">SWOT Deep Dive</div><p class="fineprint">A full written SWOT for any stock — strengths, weaknesses, opportunities and threats, from the live numbers, headlines and 10-K risks.</p></div>' +
-    '<div class="pro-inc-row"><div class="pro-inc-t">Call summaries</div><p class="fineprint">The key points from the latest earnings call — what happened, the guidance, and what to watch — without reading the whole transcript.</p></div>' +
-    '<div class="pro-inc-row"><div class="pro-inc-t">The full company picture</div><p class="fineprint">The More section on every stock — CEO background, how it makes money, moat, competitors and market size.</p></div></div>';
-  if (srPro()) {
-    return inc + '<div class="alert ok">Pro is active on your account.</div>';
-  }
-  var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
-  if (uid) {
-    return inc + '<p class="fineprint">Pro is rolling out to beta accounts now. If your account has been granted access it switches on by itself — no code, no checkout yet.</p>' +
-      '<button type="button" class="btn-gold" id="pro-check-btn">Check again</button>' +
-      (window.__proCheckNote ? '<p class="fineprint" id="pro-check-note">' + esc(window.__proCheckNote) + '</p>' : '');
-  }
-  return inc + '<p class="fineprint">Pro follows your account, not this device — sign in to use it.</p>' +
-    '<button type="button" class="btn-gold" id="pro-signin">Sign in</button>';
-}
+/* The old upgrade sheet is gone (2026-12-20): nothing to unlock
+ * in beta. openProSheet stays as a sign-in alias for the few
+ * call sites that meant "the user needs an account here". */
+function openProSheet() { showSigninSheet(); }
+function closeProSheet() {}
 var MOAT_URL = 'https://api.mispricedstocks.app/moat';
 var TAM_URL = 'https://api.mispricedstocks.app/tam';
 var COMP_URL = 'https://api.mispricedstocks.app/comp';
@@ -5019,9 +4988,8 @@ function renderScorecard(d) {
     html += '<p class="fineprint">Not enough EPS data came back to run the cliff check for this ticker.</p>';
   }
 
-  var proCached = lsGet(PRO_KEY, null);
   html += '<div class="section-h">SWOT — <span class="gold-text">Deep Dive</span></div><div id="ai-swot-zone">' +
-    ((proCached && !proCached.pro) ? deepSwotLockHtml() : sklSwotHtml()) + '</div>';
+    sklSwotHtml() + '</div>';
 
   var swot = buildSwot(d);
   html += '<div class="section-h">SWOT — <span class="gold-text">from the numbers</span></div>';
@@ -5089,8 +5057,8 @@ function renderScorecard(d) {
   loadDeepSwot(d);
   loadScoreHistory(d);
   loadDivGrowth(d);
-  var moreUnlockBtn = document.querySelector('#score-result .more-lock .pro-unlock');
-  if (moreUnlockBtn) moreUnlockBtn.addEventListener('click', function () { openProSheet(); });
+  var moreUnlockBtn = document.querySelector('#score-result .more-lock .lock-signin');
+  if (moreUnlockBtn) moreUnlockBtn.addEventListener('click', function () { showSigninSheet(); });
   document.querySelectorAll('[data-stoggle]').forEach(function (b) {
     b.addEventListener('click', function () {
       var body = document.querySelector('[data-sbody="' + b.getAttribute('data-stoggle') + '"]');
@@ -12204,8 +12172,8 @@ function wireSumRetry(zone, fn) {
   if (b) b.addEventListener('click', fn);
 }
 function txSumLockHtml() {
-  return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Call summary</span>' +
-    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+  return '<div class="tx-sum-lock"><span class="tx-sum-lock-t">Call summary</span>' +
+    '<button type="button" class="btn-ghost lock-signin">Sign in to read</button></div>';
 }
 function txSumHtml(s) {
   var turnCount = document.querySelectorAll('#tx-body .tx-turn').length;
@@ -12416,9 +12384,9 @@ var filSumSession = { T: null, html: null, speech: '' };
 var filSpeechOn = false;
 
 function filSumLockHtml(j) {
-  var meta = (j && j.form) ? ' <span class="fil-sum-meta">' + esc(j.form) + '</span>' : '';
-  return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Filing summary' + meta + '</span>' +
-    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+  var meta = (j && j.form) ? ' \u00b7 ' + esc(j.form) : '';
+  return '<div class="tx-sum-lock"><span class="tx-sum-lock-t">Filing summary' + meta + '</span>' +
+    '<button type="button" class="btn-ghost lock-signin">Sign in to read</button></div>';
 }
 function filSumDate(iso) {
   try {
@@ -12585,8 +12553,8 @@ var briefSession = { T: null, speech: '' };
 var briefSpeechOn = false;
 
 function briefLockHtml() {
-  return '<div class="tx-sum-lock"><span class="pro-pill">PRO</span><span class="tx-sum-lock-t">Company briefing</span>' +
-    '<button type="button" class="btn-ghost pro-unlock">Unlock with Pro</button></div>';
+  return '<div class="tx-sum-lock"><span class="tx-sum-lock-t">Company briefing</span>' +
+    '<button type="button" class="btn-ghost lock-signin">Sign in to read</button></div>';
 }
 function briefHtml(j) {
   var listen = '<button type="button" class="btn-ghost brief-listen">Listen</button>';
@@ -15632,7 +15600,7 @@ function initApp() {
     var av = $('set-val-account');
     if (av) {
       var asi = $('sync-signed-in'), aun = $('sync-user');
-      av.textContent = (asi && !asi.hidden && aun && aun.textContent) ? aun.textContent : (srPro() ? 'Pro' : '');
+      av.textContent = (asi && !asi.hidden && aun && aun.textContent) ? aun.textContent : '';
     }
     if (id === 'panel-account') renderAccountPanel();
     var mn = document.querySelector('main');
@@ -15654,8 +15622,6 @@ function initApp() {
     try { uid = window.srSyncUserId ? window.srSyncUserId() : null; } catch (e) {}
     var un = $('sync-user');
     var email = uid && un ? String(un.textContent || '').trim() : '';
-    var pro = false;
-    try { pro = srPro(); } catch (e) {}
     /* Guest state (2026-12-06; entry closed 2026-12-19): a device
      * that took the former first-run guest exit (sr_guest_v1) and never
      * signed in gets guest copy here, and the gold button becomes
@@ -15667,14 +15633,14 @@ function initApp() {
     em.textContent = email ? 'Signed in as ' + email
       : (guest ? 'Guest — no account. Your data stays on this device.' : 'Not signed in');
     var plan = $('acct-plan');
-    if (plan) plan.innerHTML = pro ? '<span class="pro-pill">PRO</span> Mispriced Pro' : 'Free';
+    if (plan) plan.textContent = 'Beta: everything is free';
     var authBtn = $('acct-auth-btn');
     if (authBtn) {
       authBtn.textContent = email ? 'Sign out' : (guest ? 'Create an account' : 'Sign in');
       authBtn.className = email ? 'btn-ghost' : 'btn-gold';
     }
     var hint = $('set-val-account');
-    if (hint) hint.textContent = email || (pro ? 'Pro' : '');
+    if (hint) hint.textContent = email || '';
     var dz = $('acct-danger');
     if (dz) dz.hidden = !email;
   }
@@ -15686,8 +15652,6 @@ function initApp() {
     if (uid) { var so = $('sync-signout'); if (so) so.click(); }
     else goToSignInForm();
   });
-  var acctProBtn = $('acct-pro-btn');
-  if (acctProBtn) acctProBtn.addEventListener('click', function () { openProSheet(); });
   (function wireAcctDelete() {
     var delBtn = $('acct-delete'), ov = $('del-overlay');
     if (!delBtn || !ov) return;
@@ -19027,332 +18991,11 @@ window.srOnbFrac = function (stage) {
   window.srFirstRunState = readState;
 })();
 
-/* ==================== Paid-launch trial gate =======================
- * The Purpose paywall sequence from the onboarding plan (2026-11-28):
- * outcome -> trial-as-fairness -> reminder promise -> how-it-works
- * timeline (with the REAL charge date) -> price. Annual is the
- * recommended default; monthly is the demoted alternative.
- *
- * There is NO Stripe account yet and billing does not exist: the
- * "Start for $0.00" CTA records the trial intent — locally in
- * sr_trial_v1 (LOCAL-ONLY, never synced) and, when signed in, on
- * the Worker (POST /trial-start, keyed by the account id) — and
- * ends at a "billing opens at launch" confirmation. Nothing is
- * charged, ever, from this flow today.
- *
- * The whole gate sits behind the Worker-served launch flag
- * (GET /launch-config -> {paidLaunch}, default OFF on any failure,
- * cached 6h in sr_launchcfg_v1). With the flag OFF the sequence is
- * reachable ONLY from Settings -> "Paid launch — preview the trial
- * flow", clearly badged as a preview, and declining (or finishing)
- * never blocks anything. With the flag ON it auto-shows once after
- * the deep win (first saved projection), re-asks at Pro-locked
- * surfaces after a decline, and a decline buys 7 quiet days.
- * Trial-sheet views and starts are tallied as 'trialview' /
- * 'trialstart' stats (non-preview opens only). */
-(function srTrialGate() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (typeof localStorage === 'undefined') return;
-
-  var RELAY = 'https://api.mispricedstocks.app';
-  var TRIAL_KEY = 'sr_trial_v1';
-  var CFG_KEY = 'sr_launchcfg_v1';
-  var DAY = 24 * 3600 * 1000;
-  var overlay = document.getElementById('tg-overlay');
-  var body = document.getElementById('tg-body');
-  if (!overlay || !body) return;
-
-  /* Single tier (2026-12-02): the offer is Pro only — the Base
-   * tier was dropped from the price screen, so there is exactly
-   * one plan and state.plan stays 'pro' end to end. The trial
-   * record and the Worker /trial-start post are unchanged. */
-  var PLANS = {
-    pro: { name: 'Pro', monthly: 14.99, annual: 119.99,
-      blurb: 'The SWOT Deep Dive, earnings-call summaries, and filing summaries.' }
-  };
-  var state = { screen: 0, plan: 'pro', cycle: 'annual', preview: false };
-  var launchOn = false;
-  var autoChecked = false;
-
-  function readTrial() { try { return lsGet(TRIAL_KEY, null); } catch (e) { return null; } }
-  function writeTrial(st) { try { lsSet(TRIAL_KEY, st); } catch (e) {} }
-  function hit(type) {
-    try {
-      fetch(RELAY + '/stats-hit', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: type }), keepalive: true
-      }).catch(function () {});
-    } catch (e) {}
-  }
-  function fmtDate(ts) {
-    try { return new Date(ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
-    catch (e) { return ''; }
-  }
-  function money(v) { return '$' + v.toFixed(2); }
-  function chargeTs() { return Date.now() + 7 * DAY; }
-
-  /* The quiz's compounding curves, recomputed with its own formula
-   * and geometry (the quiz block is self-contained; this is the
-   * same visual restated, not a copy of its DOM). */
-  function fv(rate, t) { return 6000 * ((Math.pow(1 + rate, t) - 1) / rate); }
-  function curvePath(rate, yMax) {
-    var X0 = 6, X1 = 354, YTOP = 20, YBASE = 196, d = '';
-    for (var t = 0; t <= 40; t++) {
-      var x = X0 + (X1 - X0) * (t / 40);
-      var y = YBASE - (YBASE - YTOP) * (fv(rate, t) / yMax);
-      d += (t === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
-    }
-    return d;
-  }
-  function chartSvg() {
-    var yMax = fv(0.20, 40);
-    return '<svg viewBox="0 0 360 220" role="img" aria-label="Chart of a $500 monthly investment compounding over 40 years" style="width:100%;height:auto;display:block">' +
-      '<path d="' + curvePath(0.10, yMax) + '" fill="none" stroke="var(--muted)" stroke-width="2.4"/>' +
-      '<path d="' + curvePath(0.15, yMax) + '" fill="none" stroke="var(--gold)" stroke-width="2.6"/>' +
-      '<path d="' + curvePath(0.20, yMax) + '" fill="none" stroke="var(--neon-up)" stroke-width="2.4"/></svg>' +
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 2px 6px">' +
-      '<span>10%/yr \u2192 $2.66M</span><span style="color:var(--gold-deep);font-weight:700">15%/yr \u2192 $10.67M</span><span>20%/yr \u2192 $44.06M</span></div>';
-  }
-
-  function head(kicker, closeable) {
-    return '<div style="display:flex;align-items:flex-start;justify-content:space-between">' +
-      '<div class="fr-kicker">' + kicker + '</div>' +
-      (closeable ? '<button type="button" class="tg-close" data-tg="close" aria-label="Not now">\u2715</button>' : '') + '</div>' +
-      (state.preview ? '<div class="tg-preview">Preview \u2014 the paid launch isn\u2019t live yet. Nothing here charges or blocks the app.</div>' : '');
-  }
-  function foot(label) {
-    return '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" data-tg="next">' + label + '</button></div>';
-  }
-
-  function render() {
-    var h = '';
-    var wlCount = 0;
-    try { wlCount = getWatchlist().length; } catch (e) {}
-    if (state.screen === 0) {
-      h = head('Why Mispriced', true) +
-        '<h2 class="fr-h">5% more a year = $8.02 million more.</h2>' +
-        '<div class="tg-chart-card">' + chartSvg() + '</div>' +
-        '<p class="fr-sub">Same $500 a month, same 40 years. The only difference is knowing what to buy \u2014 and what not to buy. That\u2019s the check Mispriced runs on every stock.' +
-        (wlCount ? ' Your ' + wlCount + ' stocks are already scored and waiting in your watchlist.' : '') + '</p>' +
-        foot('Continue');
-    } else if (state.screen === 1) {
-      h = head('Your free trial', true) +
-        '<h2 class="fr-h tg-center">Try everything free for 7 days.</h2>' +
-        '<p class="fr-sub tg-center">Full access from minute one \u2014 every score, scan and projection. No card today.</p>' +
-        foot('Continue');
-    } else if (state.screen === 2) {
-      h = head('No surprises', true) +
-        '<div class="tg-big"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="var(--gold-deep)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div>' +
-        '<h2 class="fr-h tg-center">We\u2019ll email you before your trial ends.</h2>' +
-        '<p class="fr-sub tg-center">On day 5 \u2014 two days before your first charge \u2014 so it never sneaks up on you.</p>' +
-        foot('Continue');
-    } else if (state.screen === 3) {
-      var cd = fmtDate(chargeTs());
-      var gd = fmtDate(chargeTs() + 30 * DAY);
-      h = head('How it works', true) +
-        '<h2 class="fr-h">How your 7-day free trial works</h2>' +
-        '<div class="tg-tl">' +
-        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><div class="tg-tl-t">Today \u2014 your trial starts</div><div class="tg-tl-d">Full access unlocks: every score, scan, projection and Pro analysis.</div></div></div>' +
-        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div><div><div class="tg-tl-t">Day 5 \u2014 a reminder lands</div><div class="tg-tl-d">We\u2019ll email you before your trial ends.</div></div></div>' +
-        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><div><div class="tg-tl-t">' + esc(cd) + ' \u2014 first charge</div><div class="tg-tl-d">You\u2019ll be charged on ' + esc(cd) + ' unless you cancel before then.</div></div></div>' +
-        '<div class="tg-tl-row"><div class="tg-tl-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg></div><div><div class="tg-tl-t">' + esc(gd) + ' \u2014 guarantee window ends</div><div class="tg-tl-d">Any time in the first 30 days after your first charge, a full refund is yours \u2014 no questions asked.</div></div></div>' +
-        '</div>' +
-        foot('Continue');
-    } else if (state.screen === 4) {
-      var annual = state.cycle === 'annual';
-      var plan = PLANS.pro;
-      var price = annual ? plan.annual : plan.monthly;
-      var card = '<div class="tg-plan sel">' +
-        '<span class="tg-plan-top"><span class="tg-plan-name">Mispriced Pro</span>' +
-        '<span class="tg-plan-price">' + money(price) + '<span>/' + (annual ? 'yr' : 'mo') + '</span></span></span>' +
-        '<span class="tg-plan-d">' + plan.blurb + '</span>' +
-        (annual ? '<span class="tg-plan-d" style="display:block;margin-top:4px">2 months free vs monthly \u00b7 about ' + money(price / 12) + '/mo</span>' : '') +
-        '</div>';
-      h = head('Your plan', true) +
-        '<h2 class="fr-h">Start free. Founding price, locked for life.</h2>' +
-        '<div class="tg-plans">' + card + '</div>' +
-        '<button type="button" class="tg-cycle-link" data-tg="cycle">' + (annual ? 'Or pay monthly instead' : 'Or save with annual \u2014 2 months free') + '</button>' +
-        '<p class="tg-due">\u2713 No payment due now</p>' +
-        '<button type="button" class="btn-gold fr-continue" data-tg="start">Start for $0.00</button>' +
-        '<button type="button" class="fr-skip" data-tg="close">Not now</button>' +
-        '<p class="tg-fine">7 days free, then ' + money(price) + (annual ? ' a year' : ' a month') + ' from ' + esc(fmtDate(chargeTs())) + '. Cancel anytime. Founding price \u2014 locked in for life while your subscription stays active.</p>' +
-        '<p class="tg-guar">Covered by a 30-day money-back guarantee \u2014 full refund, no questions, any time in the first 30 days after your first charge.</p>' +
-        '<p class="tg-legal"><button type="button" class="tg-legal-link" data-tg="privacy">Privacy Policy</button> \u00b7 <button type="button" class="tg-legal-link" data-tg="terms">Terms of Use</button></p>';
-    } else {
-      var st = readTrial() || {};
-      var pn = PLANS[st.plan] ? PLANS[st.plan].name : 'Pro';
-      h = head('You\u2019re in', true) +
-        '<div class="tg-big">\u2713</div>' +
-        '<h2 class="fr-h tg-center">Your 7-day ' + esc(pn) + ' trial is recorded.</h2>' +
-        '<p class="fr-sub tg-center">Billing opens at launch \u2014 no card is needed today and nothing will be charged until then. Everything you\u2019ve built stays saved either way.</p>' +
-        '<div class="fr-foot"><button type="button" class="btn-gold fr-continue" data-tg="done">Start using Mispriced</button></div>';
-    }
-    body.innerHTML = h;
-    bind();
-  }
-
-  function bind() {
-    body.querySelectorAll('[data-tg]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var a = b.getAttribute('data-tg');
-        if (a === 'next') { state.screen = Math.min(4, state.screen + 1); render(); }
-        else if (a === 'close') decline();
-        else if (a === 'privacy') { decline(); try { switchTab('privacy'); } catch (e) {} }
-        else if (a === 'terms') { decline(); try { switchTab('terms'); } catch (e) {} }
-        else if (a === 'cycle') { state.cycle = state.cycle === 'annual' ? 'monthly' : 'annual'; render(); }
-        else if (a === 'start') startTrial();
-        else if (a === 'done') closeGate();
-      });
-    });
-  }
-
-  var tgScrollHeld = false;
-  function openGate(preview) {
-    state = { screen: 0, plan: 'pro', cycle: 'annual', preview: !!preview };
-    overlay.hidden = false;
-    if (!tgScrollHeld) { tgScrollHeld = true; try { window.srScrollLock.lock(); } catch (e) {} }
-    render();
-    if (!preview) hit('trialview');
-  }
-  function closeGate() {
-    overlay.hidden = true;
-    if (tgScrollHeld) { tgScrollHeld = false; try { window.srScrollLock.unlock(); } catch (e) {} }
-  }
-  function decline() {
-    if (!state.preview) {
-      var st = readTrial() || {};
-      if (!st.start) { st.declinedAt = Date.now(); writeTrial(st); }
-    }
-    closeGate();
-  }
-
-  function startTrial() {
-    var now = Date.now();
-    var plan = PLANS[state.plan];
-    var rec = {
-      plan: state.plan, cycle: state.cycle,
-      price: state.cycle === 'annual' ? plan.annual : plan.monthly,
-      start: now, chargeDate: now + 7 * DAY
-    };
-    if (state.preview) rec.preview = true;
-    writeTrial(rec);
-    if (!state.preview) {
-      hit('trialstart');
-      try {
-        var uid = (typeof window.srSyncUserId === 'function') ? window.srSyncUserId() : null;
-        if (uid) {
-          fetch(RELAY + '/trial-start', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: uid, plan: state.plan, cycle: state.cycle })
-          }).catch(function () {});
-        }
-      } catch (e) {}
-    }
-    state.screen = 5;
-    render();
-  }
-
-  function gateBlocked() {
-    var st = readTrial();
-    if (st && st.start && !st.preview) return true;      // trial already recorded
-    if (st && st.declinedAt && (Date.now() - st.declinedAt) < 7 * DAY) return true;
-    return false;
-  }
-
-  /* Auto-show (flag ON only): once, after the deep win — the first
-   * saved projection. The projections write is observed passively,
-   * the same pattern as the first-save account prompt. */
-  function maybeAutoShow() {
-    if (autoChecked || !launchOn) return;
-    if (gateBlocked()) return;
-    var hasProj = false;
-    try {
-      var proj = lsGet('sr_projections_v1', {});
-      for (var k in proj) { hasProj = true; break; }
-    } catch (e) {}
-    if (!hasProj) return;
-    autoChecked = true;
-    setTimeout(function () {
-      try {
-        /* Never land on top of the first-run spotlight tour. */
-        if (document.getElementById('tour-layer')) {
-          setTimeout(function () {
-            try { if (overlay.hidden && !document.getElementById('tour-layer')) openGate(false); } catch (e) {}
-          }, 5000);
-          return;
-        }
-        if (overlay.hidden) openGate(false);
-      } catch (e) {}
-    }, 1200);
-  }
-  try {
-    var origSI = Storage.prototype.setItem;
-    if (!origSI.__srTrialGate) {
-      var wrappedSI = function (k, v) {
-        var out = origSI.apply(this, arguments);
-        try {
-          if (this === localStorage && k === 'sr_projections_v1') {
-            setTimeout(function () { try { maybeAutoShow(); } catch (e) {} }, 800);
-          }
-        } catch (e) {}
-        return out;
-      };
-      wrappedSI.__srTrialGate = true;
-      Storage.prototype.setItem = wrappedSI;
-    }
-  } catch (e) {}
-
-  /* After a decline's quiet period, Pro-locked surfaces re-ask
-   * (flag ON only) instead of opening the Pro sheet. */
-  try {
-    document.addEventListener('click', function (e) {
-      try {
-        if (!launchOn || !overlay.hidden) return;
-        if (gateBlocked()) return;
-        if (e.target && e.target.closest && e.target.closest('.pro-unlock')) {
-          e.preventDefault();
-          e.stopPropagation();
-          openGate(false);
-        }
-      } catch (err) {}
-    }, true);
-  } catch (e) {}
-
-  /* Launch flag: Worker-served, default OFF on any failure. */
-  function loadConfig() {
-    try {
-      var c = lsGet(CFG_KEY, null);
-      if (c && (Date.now() - (c.ts || 0)) < 6 * 3600 * 1000) {
-        launchOn = !!c.paidLaunch;
-        maybeAutoShow();
-        return;
-      }
-    } catch (e) {}
-    try {
-      fetch(RELAY + '/launch-config')
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          launchOn = !!(j && j.paidLaunch);
-          try { lsSet(CFG_KEY, { paidLaunch: launchOn, ts: Date.now() }); } catch (e) {}
-          maybeAutoShow();
-        })
-        .catch(function () {});
-    } catch (e) {}
-  }
-
-  try {
-    var btn = document.getElementById('menu-trial');
-    if (btn) btn.addEventListener('click', function () { openGate(true); });
-  } catch (e) {}
-  loadConfig();
-
-  /* Test hooks (harness only; harmless in production). */
-  window.srTrialGate = {
-    open: openGate,
-    isLaunchOn: function () { return launchOn; },
-    readTrial: readTrial
-  };
-})();
+/* Paid-launch trial gate removed 2026-12-20 (Justin's call): no
+ * tiers, nothing to unlock, completely free while in beta. One
+ * paid tier will gate app access at launch; that gate gets built
+ * then. The Worker /trial-start and launch-flag routes stay
+ * dormant server-side. */
 
 /* ==================== Minimal alerts (Web Push) ====================
  * Two triggers, checked once a day on the Worker after the scan:
