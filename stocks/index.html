@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Checks — Today's Scan Leaders | Mispriced</title>
+<meta name="description" content="The 30 highest-scoring S&P 500 stocks in the latest Mispriced scan, each with a 30-second check: score, verdict, and the catch. Plus the Russell 2000 and Total Market top 10s.">
+<link rel="canonical" href="https://app.mispricedstocks.app/stocks/">
+<style>
+  :root {
+    --gold-grad: linear-gradient(90deg, #B46A11 0.24%, #D68D15 33.21%, #E7AC18 67.67%, #F8C73D 98.67%);
+    --gold: #F8C73D;
+    --gold-mid: #E7AC18;
+    --accent-text: #f0b93e;
+    --ink: #f4efe3;
+    --ink2: #cfc9b8;
+    --muted: #a79f8c;
+    --bg: #000000;
+    --card: #101010;
+    --elev: #202023;
+    --line: rgb(255 250 230 / .16);
+    --warn: #e8b34b;
+    --warn-bg: #2b2110;
+    --warn-ink: #f0c268;
+    --track: #2a2a2c;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.55;
+    font-size: 17px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 18px 48px; }
+  header.brand { display: flex; align-items: center; gap: 10px; padding: 6px 0 18px; }
+  header.brand .name {
+    font-weight: 800; letter-spacing: .22em; font-size: 15px; color: var(--ink);
+  }
+  header.brand .name b { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header.brand .tag { margin-left: auto; color: var(--muted); font-size: 13px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 4px 0 2px; font-weight: 800; }
+  h1 .ticker { color: var(--accent-text); }
+  .sub { color: var(--ink2); margin: 0 0 18px; font-size: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin: 0 0 16px;
+  }
+  .verdict-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .score-num { font-size: 64px; font-weight: 800; line-height: 1; }
+  .score-num small { font-size: 20px; color: var(--muted); font-weight: 600; }
+  .score-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; margin-top: 4px; }
+  .pill {
+    display: inline-block; font-weight: 800; letter-spacing: .14em; font-size: 15px;
+    color: var(--warn-ink); background: var(--warn-bg);
+    border: 1px solid var(--warn); border-radius: 999px; padding: 7px 16px;
+  }
+  .verdict-note { color: var(--ink2); font-size: 15px; margin-top: 6px; }
+  .score-track { height: 10px; background: var(--track); border-radius: 999px; margin-top: 18px; overflow: hidden; }
+  .score-fill { height: 100%; width: 80%; background: var(--gold-grad); border-radius: 999px; }
+  .meta-row { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13.5px; margin-top: 14px; }
+  .meta-row b { color: var(--ink2); font-weight: 600; }
+  h2 {
+    font-size: 14px; text-transform: uppercase; letter-spacing: .16em;
+    color: var(--accent-text); margin: 0 0 10px; font-weight: 800;
+  }
+  .catch-text { font-size: 20px; line-height: 1.5; margin: 0; font-weight: 600; }
+  .catch-text .hl { color: var(--gold); }
+  table.numbers { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  table.numbers td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
+  table.numbers tr:last-child td { border-bottom: none; }
+  table.numbers td.k { color: var(--muted); }
+  table.numbers td.v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .eps-row { margin: 14px 0; }
+  .eps-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+  .eps-head .yr { color: var(--ink2); font-weight: 600; }
+  .eps-head .val { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .eps-head .growth { color: var(--gold); font-weight: 700; font-size: 14px; }
+  .eps-bar { height: 14px; background: var(--track); border-radius: 7px; margin-top: 6px; overflow: hidden; }
+  .eps-fill { height: 100%; background: var(--gold-grad); border-radius: 7px; }
+  .eps-fill.thin {
+    background: repeating-linear-gradient(45deg, #8a6414 0 8px, #5c430d 8px 16px);
+    border: 1px dashed var(--gold-mid);
+  }
+  .eps-note { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+  .test-date { font-size: 22px; font-weight: 800; margin: 0 0 6px; }
+  .test-date .d { color: var(--gold); }
+  .faq-item { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .faq-item:last-child { border-bottom: none; }
+  .faq-q { font-weight: 700; margin: 0 0 4px; font-size: 16.5px; }
+  .faq-a { color: var(--ink2); margin: 0; font-size: 15.5px; }
+  .cta {
+    background: var(--elev);
+    border: 1px solid var(--gold-mid);
+    border-radius: var(--radius);
+    padding: 24px 20px;
+    text-align: center;
+    margin: 0 0 16px;
+  }
+  .cta .cta-head { font-size: 21px; font-weight: 800; margin: 0 0 6px; }
+  .cta .cta-sub { color: var(--ink2); margin: 0 0 16px; font-size: 15px; }
+  .cta a.btn {
+    display: inline-block; text-decoration: none; color: #141414; font-weight: 800;
+    background: var(--gold-grad); border-radius: 999px; padding: 13px 28px; font-size: 16.5px;
+  }
+  .cta .cta-note { color: var(--muted); font-size: 13.5px; margin: 14px 0 0; }
+  .disclaimer { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 22px 0 10px; }
+  footer { color: var(--muted); font-size: 13.5px; text-align: center; margin-top: 26px; }
+  footer .foot-brand { color: var(--ink2); font-weight: 600; }
+  p.body { color: var(--ink2); margin: 0; font-size: 16px; }
+  p.body + p.body { margin-top: 10px; }
+  .biz h3 { font-size: 16.5px; margin: 18px 0 4px; color: var(--ink); font-weight: 800; }
+  .biz h3:first-of-type { margin-top: 4px; }
+  .biz p { color: var(--ink2); margin: 0; font-size: 16px; }
+  .biz p strong { color: var(--ink); }
+  .bm-title { font-weight: 800; color: var(--ink); margin: 16px 0 4px; font-size: 16px; }
+  .bm { margin: 0; padding-left: 20px; color: var(--ink2); font-size: 15.5px; }
+  .bm li { margin: 3px 0; }
+
+.pill.good{background:var(--gold-grad);color:#141414}
+.pill.bad{border-color:#7a2d28;color:#f0938c;background:#2b1210}
+.bizsrc{color:var(--muted);font-size:12.5px;margin-top:10px}
+footer a{color:var(--gold);text-decoration:none}
+table.idx{width:100%;border-collapse:collapse;font-size:14.5px}
+table.idx th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:8px 6px;border-bottom:1px solid var(--line)}
+table.idx td{padding:9px 6px;border-bottom:1px solid var(--line)}
+table.idx td.n,table.idx th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.idx a{color:var(--gold);text-decoration:none;font-weight:600;white-space:nowrap}
+.vchip{font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.vchip.CHEAP{background:var(--gold-grad);color:#141414;border:none}
+.vchip.CAREFUL{border-color:#8a6d1f;color:var(--gold)}
+.vchip.TRAPPED{border-color:#7a2d28;color:#f0938c}
+</style>
+</head>
+<body>
+<main>
+<div class="brand"><span class="brand-dot"></span>MISPRICED<span class="brand-sub">THE 30-SECOND CHECK</span></div>
+<h1>Today's stock checks</h1>
+<p class="sub">The highest-scoring stocks in the latest scan — each with its catch.</p>
+<div class="meta-row">Scan data as of Dec 22, 2026</div>
+<section>
+<h2>S&amp;P 500 — Top 30</h2>
+<table class="idx"><tr><th class="n">#</th><th>Stock</th><th class="n">Score</th><th class="n">Close</th><th>Verdict</th><th></th></tr>
+<tr><td class="n">1</td><td><b>First Solar Inc</b> (FSLR)</td><td class="n">90</td><td class="n">$151.70</td><td><span class="vchip CHEAP">CHEAP</span></td><td><a href="FSLR/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">2</td><td><b>Marvell Technology Inc</b> (MRVL)</td><td class="n">76</td><td class="n">$159.50</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="MRVL/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">3</td><td><b>Newmont Corp</b> (NEM)</td><td class="n">74</td><td class="n">$106.96</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="NEM/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">4</td><td><b>Reddit Inc</b> (RDDT)</td><td class="n">73</td><td class="n">$114.72</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="RDDT/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">5</td><td><b>Freeport-McMoRan Inc</b> (FCX)</td><td class="n">73</td><td class="n">$51.02</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="FCX/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">6</td><td><b>Comfort Systems USA Inc</b> (FIX)</td><td class="n">71</td><td class="n">$1,187.69</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="FIX/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">7</td><td><b>NVIDIA Corp</b> (NVDA)</td><td class="n">65</td><td class="n">$135.63</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="NVDA/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">8</td><td><b>Broadcom Inc</b> (AVGO)</td><td class="n">65</td><td class="n">$380.78</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="AVGO/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">9</td><td><b>Advanced Micro Devices Inc</b> (AMD)</td><td class="n">63</td><td class="n">$464.44</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="AMD/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">10</td><td><b>Teradyne Inc</b> (TER)</td><td class="n">62</td><td class="n">$222.78</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="TER/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">11</td><td><b>Monolithic Power System Inc</b> (MPWR)</td><td class="n">62</td><td class="n">$1,388.25</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="MPWR/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">12</td><td><b>Seagate Technology Holdings Plc</b> (STX)</td><td class="n">61</td><td class="n">$571.28</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="STX/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">13</td><td><b>Coherent Corp</b> (COHR)</td><td class="n">59</td><td class="n">$247.29</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="COHR/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">14</td><td><b>Dell Technologies Inc</b> (DELL)</td><td class="n">59</td><td class="n">$337.90</td><td><span class="vchip CAREFUL">CAREFUL</span></td><td><a href="DELL/">Read the check &rarr;</a></td></tr>
+<tr><td class="n">15</td><td><b>Micron Technology Inc</b> (MU)</td><td class="n">56</td><td class="n">$764.59</td><td><span class="vchip TRAPPED">TRAPPED</span></td><td><a href="MU/">Read the check &rarr;</a></td></tr>
+</table>
+</section>
+<section>
+<h2>Russell 2000 — Top 10</h2>
+<table class="idx"><tr><th class="n">#</th><th>Stock</th><th class="n">Score</th><th class="n">Close</th><th>Verdict</th><th></th></tr>
+<tr><td class="n">1</td><td><b>Strive, Inc.</b> (ASST)</td><td class="n">92</td><td class="n">$10.80</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">2</td><td><b>Riley Exploration Permian, Inc.</b> (REPX)</td><td class="n">79</td><td class="n">$36.42</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">3</td><td><b>Live Oak Bancshares, Inc.</b> (LOB)</td><td class="n">78</td><td class="n">$27.91</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">4</td><td><b>John Marshall Bancorp, Inc.</b> (JMSB)</td><td class="n">78</td><td class="n">$20.11</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">5</td><td><b>The Bank of N.T. Butterfield &amp; Son Limited</b> (NTB)</td><td class="n">76</td><td class="n">$50.84</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">6</td><td><b>Caledonia Mining Corporation Plc</b> (CMCL)</td><td class="n">74</td><td class="n">$18.14</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">7</td><td><b>Freshworks Inc.</b> (FRSH)</td><td class="n">72</td><td class="n">$10.70</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">8</td><td><b>Northeast Community Bancorp, Inc.</b> (NECB)</td><td class="n">71</td><td class="n">$25.60</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">9</td><td><b>AXT, Inc.</b> (AXTI)</td><td class="n">71</td><td class="n">$34.58</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">10</td><td><b>Bank7 Corp.</b> (BSVN)</td><td class="n">70</td><td class="n">$50.35</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+</table>
+</section>
+<section>
+<h2>Total Market — Top 10</h2>
+<table class="idx"><tr><th class="n">#</th><th>Stock</th><th class="n">Score</th><th class="n">Close</th><th>Verdict</th><th></th></tr>
+<tr><td class="n">1</td><td><b>Strive, Inc.</b> (ASST)</td><td class="n">92</td><td class="n">$9.90</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">2</td><td><b>Harmony Gold Mining Company Limited</b> (HMY)</td><td class="n">85</td><td class="n">$14.29</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">3</td><td><b>Happen, Inc.</b> (HAPN)</td><td class="n">84</td><td class="n">$14.39</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">4</td><td><b>PDD Holdings Inc.</b> (PDD)</td><td class="n">83</td><td class="n">$89.40</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">5</td><td><b>Alibaba Group Holding Limited</b> (BABA)</td><td class="n">82</td><td class="n">$84.19</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">6</td><td><b>NetEase, Inc.</b> (NTES)</td><td class="n">82</td><td class="n">$108.59</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">7</td><td><b>Barrick Mining Corporation</b> (B)</td><td class="n">82</td><td class="n">$34.78</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">8</td><td><b>Credo Technology Group Holding Ltd</b> (CRDO)</td><td class="n">80</td><td class="n">$92.74</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">9</td><td><b>Live Oak Bancshares, Inc.</b> (LOB)</td><td class="n">77</td><td class="n">$27.68</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+<tr><td class="n">10</td><td><b>Caledonia Mining Corporation Plc</b> (CMCL)</td><td class="n">77</td><td class="n">$18.13</td><td>—</td><td><a href="https://app.mispricedstocks.app/">Open in the app &rarr;</a></td></tr>
+</table>
+</section>
+<section class="cta">
+<h2>Check any stock</h2>
+<p>The full check is free in the beta — your own watchlist, the projection builder, and the same scoring used on this page. The first 25 beta members get Pro free.</p>
+<a class="cta-btn" href="https://app.mispricedstocks.app/">Open Mispriced</a>
+<div class="cta-small">Free during beta &middot; No card</div>
+</section>
+<p class="disclaimer">Mispriced scores are generated from public financial data and are provided for research and education only. They are not financial advice, and nothing here is a recommendation to buy or sell any security. Projections are estimates based on analyst forecasts and past data; actual results will differ. Data as of the date shown on this page.</p>
+<footer>Mispriced — a 30-second check for any stock.<br>Data as of Dec 22, 2026.</footer>
+</main>
+</body>
+</html>

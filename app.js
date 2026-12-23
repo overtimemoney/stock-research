@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223023809';
+var APP_BUILD = 'stock-research-20261223035354';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1001,6 +1001,15 @@ async function fetchStock(ticker, opts) {
   d.route = FIRST_ROUTE;
   d.fromCache = false;
   if (!isNum(d.price) && !isNum(d.marketCap)) {
+    /* Stale cache beats an error (2026-12-22): reloading META in
+     * the builder said "Could not load that ticker" over the
+     * perfectly good numbers already on screen when the price
+     * routes had a bad wave. */
+    if (hit && hit.data && isNum(hit.data.price)) {
+      hit.data.fromCache = true;
+      hit.data.stale = true;
+      return hit.data;
+    }
     throw new Error('Could not load data for "' + T + '" — the data routes may be busy. Check the ticker and try again in a moment.');
   }
   cache[T] = { ts: Date.now(), data: d };
