@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223012012';
+var APP_BUILD = 'stock-research-20261223013126';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -548,6 +548,20 @@ async function fetchStock(ticker, opts) {
    * this costs nothing on a hit. Only replaces a short path. */
   var srcEpsPath = async function () { try {
     if (d.epsForecasts && d.epsForecasts.length >= 3) return;
+    /* Shoofa first (free, 3 fiscal years, no quota); Alpha
+     * Vantage estimates behind it. */
+    try {
+      var sh = await relayFetch('https://shoofa.ai/en/us-stocks/' + encodeURIComponent(T) + '/forecast', {
+        timeout: 20000,
+        validate: function (t) { return t.indexOf('Fiscal year') !== -1; }
+      });
+      var srows = parseShoofaForecast(sh);
+      if (srows.length >= 3) {
+        d.epsForecasts = srows;
+        d.sources.push('Shoofa estimates');
+        return;
+      }
+    } catch (e) { /* fall through to Alpha Vantage */ }
     var r = await fetch('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
     if (!r.ok) return;
     var j = await r.json();
@@ -2825,6 +2839,31 @@ async function cycLoadTtmGrowth(T) {
  * from 0.22 ..." -- the same fiscal-year-over-fiscal-year definition
  * as the Nasdaq pair. Fallback outlook source when Nasdaq publishes
  * no yearly forecast (added 2026-11-10). */
+
+/* Shoofa forecast page (2026-12-22): free server-rendered table
+ * of 3 fiscal years of consensus revenue + EPS, the replacement
+ * multi-year EPS path after Nasdaq began refusing non-browser
+ * clients on Dec 17. Verified live that night on META, AAPL,
+ * FSLR, LOB, HUBS, NET, SOUN, RDDT incl. negative EPS and
+ * non-calendar fiscal years. Table shape after tag-stripping:
+ * "Fiscal year Revenue EPS Analysts 2026 $256.76B +28.7%
+ * ( $253.28B - $258.27B ) $28.98 +26.4% ( $28.19 - $31.30 ) 42"
+ * with unicode minus signs and optional growth percents. */
+function parseShoofaForecast(html) {
+  var t = String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    .replace(/\u2212/g, '-').replace(/&minus;/g, '-');
+  var i = t.indexOf('Fiscal year Revenue EPS');
+  if (i < 0) return [];
+  var seg = t.slice(i, i + 900);
+  var rows = [], m;
+  var re = /(20\d\d)\s+\$[\d.,]+[BMK]?\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+\$(-?[\d.]+)\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+(\d+)/g;
+  while ((m = re.exec(seg)) !== null) {
+    var eps = parseFloat(m[2]);
+    if (isNum(eps)) rows.push({ fiscalEnd: m[1], eps: eps, n: parseInt(m[3], 10) });
+  }
+  return rows;
+}
+
 function parseSAEpsSummary(html) {
   if (!html) return null;
   var txt = String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
