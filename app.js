@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223013126';
+var APP_BUILD = 'stock-research-20261223022752';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -136,7 +136,7 @@ function relayFetch(url, opts) {
   if (isNasdaq && Date.now() < nasdaqDownUntil) {
     return Promise.reject(new Error('Nasdaq benched (refusing requests)'));
   }
-  var timeout = opts.timeout || 10000;
+  var timeout = opts.timeout || (isNasdaq ? 4000 : 10000);
   var attempts = [url];
   for (var i = 0; i < RELAYS.length; i++) attempts.push(RELAYS[i](url));
   return new Promise(function (resolve, reject) {
@@ -944,10 +944,10 @@ async function fetchStock(ticker, opts) {
   ]).then(function () { stepDone('financials'); });
   var pBiz = Promise.all([
     settleWithin(srcRevPath(), 30000), settleWithin(srcEpsPath(), 30000), settleWithin(srcAbout(), 30000),
-    settleWithin(srcCeo(), 50000),
-    settleWithin(srcBiz(), 70000), settleWithin(srcMoatTam(), 70000)
+    settleWithin(srcCeo(), 30000),
+    settleWithin(srcBiz(), 30000), settleWithin(srcMoatTam(), 30000)
   ]).then(function () { stepDone('business'); });
-  await settleWithin(Promise.all([pFin, pBiz]), 60000);
+  await settleWithin(Promise.all([pFin, pBiz]), 30000);
   deriveValues(d);
   d.partial = false;
 
