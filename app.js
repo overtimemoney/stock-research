@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223004320';
+var APP_BUILD = 'stock-research-20261223004652';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -123,15 +123,30 @@ function fetchWithTimeout(url, ms) {
  * (the user's Cloudflare Worker), 'public relay' (a backup) or 'direct'.
  * Shown on the scorecard so the user can see what actually carried data. */
 var FIRST_ROUTE = null;
+/* Nasdaq circuit breaker (2026-12-22): Nasdaq has refused our
+ * requests since Dec 17 (520s), and every Research load still
+ * waited out three Nasdaq sources (info, summary, forecast) at up
+ * to the 10s relay timeout each wave. One failure benches Nasdaq
+ * for 10 minutes; the StockAnalysis fallbacks carry the load and
+ * Nasdaq rejoins automatically when it answers again. */
+var nasdaqDownUntil = 0;
 function relayFetch(url, opts) {
   opts = opts || {};
+  var isNasdaq = url.indexOf('api.nasdaq.com') !== -1;
+  if (isNasdaq && Date.now() < nasdaqDownUntil) {
+    return Promise.reject(new Error('Nasdaq benched (refusing requests)'));
+  }
   var timeout = opts.timeout || 10000;
   var attempts = [url];
   for (var i = 0; i < RELAYS.length; i++) attempts.push(RELAYS[i](url));
   return new Promise(function (resolve, reject) {
     var done = false, pending = attempts.length, lastErr = null;
     var killer = setTimeout(function () {
-      if (!done) { done = true; reject(lastErr || new Error('data sources timed out')); }
+      if (!done) {
+        done = true;
+        if (isNasdaq) nasdaqDownUntil = Date.now() + 10 * 60 * 1000;
+        reject(lastErr || new Error('data sources timed out'));
+      }
     }, timeout);
     attempts.forEach(function (u, ai) {
       fetchWithTimeout(u, timeout).then(function (resp) {
@@ -150,7 +165,11 @@ function relayFetch(url, opts) {
         }
       }).catch(function (e) {
         lastErr = e; pending--;
-        if (!done && pending === 0) { done = true; clearTimeout(killer); reject(lastErr || new Error('all relays failed')); }
+        if (!done && pending === 0) {
+          done = true; clearTimeout(killer);
+          if (isNasdaq) nasdaqDownUntil = Date.now() + 10 * 60 * 1000;
+          reject(lastErr || new Error('all relays failed'));
+        }
       });
     });
   });
