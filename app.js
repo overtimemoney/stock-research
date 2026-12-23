@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223022942';
+var APP_BUILD = 'stock-research-20261223023632';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -552,33 +552,35 @@ async function fetchStock(ticker, opts) {
    * carries several fiscal years; the Worker caches 14 days, so
    * this costs nothing on a hit. Only replaces a short path. */
   var srcEpsPath = async function () { try {
+    if (d.epsForecasts && d.epsForecasts.length >= 4) return;
+    /* Nasdaq first via the Worker cache (2026-12-22): a GitHub
+     * Actions runner fetches api.nasdaq.com with browser TLS
+     * impersonation and stores the 4-year path in KV. A miss
+     * queues the ticker for the next runner pass and Shoofa's
+     * 3-year path carries this load. */
+    try {
+      var r = await fetch('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
+      if (r.ok) {
+        var j = await r.json();
+        if (j && j.ok && j.source === 'Nasdaq' && Array.isArray(j.rows) && j.rows.length >= 3) {
+          d.epsForecasts = j.rows;
+          d.sources.push('Nasdaq estimates');
+          return;
+        }
+      }
+    } catch (e) { /* fall through to Shoofa */ }
     if (d.epsForecasts && d.epsForecasts.length >= 3) return;
-    /* Shoofa first (free, 3 fiscal years, no quota); Alpha
-     * Vantage estimates behind it. */
     try {
       var sh = await relayFetch('https://shoofa.ai/en/us-stocks/' + encodeURIComponent(T) + '/forecast', {
-        timeout: 20000,
+        timeout: 15000,
         validate: function (t) { return t.indexOf('Fiscal year') !== -1; }
       });
       var srows = parseShoofaForecast(sh);
       if (srows.length >= 3) {
         d.epsForecasts = srows;
         d.sources.push('Shoofa estimates');
-        return;
       }
-    } catch (e) { /* fall through to Alpha Vantage */ }
-    var r = await fetch('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
-    if (!r.ok) return;
-    var j = await r.json();
-    if (!j || !j.ok || !Array.isArray(j.rows)) return;
-    var today = new Date().toISOString().slice(0, 10);
-    var fut = j.rows.filter(function (x) { return String(x.date) > today && isNum(x.eps); });
-    if (fut.length >= 3) {
-      d.epsForecasts = fut.slice(0, 5).map(function (x) {
-        return { fiscalEnd: String(x.date).slice(0, 4), eps: x.eps, n: x.analysts };
-      });
-      d.sources.push('Alpha Vantage estimates');
-    }
+    } catch (e) { /* backup path stays */ }
   } catch (e) { /* backup path stays */ } };
 
   // --- StockAnalysis annual statements: yearly EPS + margins for
@@ -2861,10 +2863,12 @@ function parseShoofaForecast(html) {
   if (i < 0) return [];
   var seg = t.slice(i, i + 900);
   var rows = [], m;
-  var re = /(20\d\d)\s+\$[\d.,]+[BMK]?\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+\$(-?[\d.]+)\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+(\d+)/g;
+  var re = /(20\d\d)\s+\$([\d.,]+)([BMK])?\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+\$(-?[\d.]+)\s+(?:[+-][\d.]+%\s+)?\([^)]*\)\s+(\d+)/g;
   while ((m = re.exec(seg)) !== null) {
-    var eps = parseFloat(m[2]);
-    if (isNum(eps)) rows.push({ fiscalEnd: m[1], eps: eps, n: parseInt(m[3], 10) });
+    var eps = parseFloat(m[4]);
+    var rev = parseFloat(String(m[2]).replace(/,/g, ''));
+    if (m[3] === 'B') rev *= 1e9; else if (m[3] === 'M') rev *= 1e6; else if (m[3] === 'K') rev *= 1e3;
+    if (isNum(eps)) rows.push({ fiscalEnd: m[1], eps: eps, n: parseInt(m[5], 10), rev: isFinite(rev) ? rev : null });
   }
   return rows;
 }
