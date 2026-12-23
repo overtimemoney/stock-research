@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223023632';
+var APP_BUILD = 'stock-research-20261223023659';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2388,10 +2388,22 @@ function pjRevRows(d) {
   if (!d || !isNum(d.marketCap) || !isNum(d.price) || d.price <= 0 || d.marketCap <= 0) return null;
   var sh = d.marketCap / d.price;
   var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
-  if (rp.length < 3) return null;
+  if (rp.length < 2) return null;
   var actuals = rp.filter(function (r) { return !r.est; });
   var ests = rp.filter(function (r) { return r.est; });
-  if (!actuals.length || !ests.length) return null;
+  if (!ests.length) return null;
+  if (!actuals.length) {
+    /* Estimate-only path (Shoofa fallback, 2026-12-22): back the
+     * TTM base out of the first estimate year at its growth rate
+     * so the builder never shows Rev/sh 0.00. */
+    var g0 = ests.length > 1 ? (ests[1].rev / ests[0].rev - 1) * 100 : null;
+    var baseRev = isNum(g0) && g0 > -90 ? ests[0].rev / (1 + g0 / 100) : ests[0].rev;
+    return {
+      base: +(baseRev / sh).toFixed(4),
+      ttmGrowth: g0,
+      rows: ests.slice(0, 5).map(function (r) { return { label: r.label, eps: +(r.rev / sh).toFixed(4), extrapolated: false }; })
+    };
+  }
   var lastA = actuals[actuals.length - 1];
   var prevA = actuals.length > 1 ? actuals[actuals.length - 2] : null;
   return {
