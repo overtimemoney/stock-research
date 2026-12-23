@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223004652';
+var APP_BUILD = 'stock-research-20261223012012';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -541,6 +541,27 @@ async function fetchStock(ticker, opts) {
     }
   } catch (e) { d.errors.push('Revenue path: ' + e.message); } };
 
+  /* Multi-year EPS path from the Worker's Alpha Vantage estimates
+   * cache (2026-12-22): Nasdaq refuses non-browser clients since
+   * Dec 17, leaving only the two-year StockAnalysis pair. AV
+   * carries several fiscal years; the Worker caches 14 days, so
+   * this costs nothing on a hit. Only replaces a short path. */
+  var srcEpsPath = async function () { try {
+    if (d.epsForecasts && d.epsForecasts.length >= 3) return;
+    var r = await fetch('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
+    if (!r.ok) return;
+    var j = await r.json();
+    if (!j || !j.ok || !Array.isArray(j.rows)) return;
+    var today = new Date().toISOString().slice(0, 10);
+    var fut = j.rows.filter(function (x) { return String(x.date) > today && isNum(x.eps); });
+    if (fut.length >= 3) {
+      d.epsForecasts = fut.slice(0, 5).map(function (x) {
+        return { fiscalEnd: String(x.date).slice(0, 4), eps: x.eps, n: x.analysts };
+      });
+      d.sources.push('Alpha Vantage estimates');
+    }
+  } catch (e) { /* backup path stays */ } };
+
   // --- StockAnalysis annual statements: yearly EPS + margins for
   // --- the cyclical severity overlay (day-cached via cycLoadYearly,
   // --- shared with the scan enrichment and the watchlist).
@@ -908,7 +929,7 @@ async function fetchStock(ticker, opts) {
     settleWithin(srcYearly(), 35000)
   ]).then(function () { stepDone('financials'); });
   var pBiz = Promise.all([
-    settleWithin(srcRevPath(), 30000), settleWithin(srcAbout(), 30000),
+    settleWithin(srcRevPath(), 30000), settleWithin(srcEpsPath(), 30000), settleWithin(srcAbout(), 30000),
     settleWithin(srcCeo(), 50000),
     settleWithin(srcBiz(), 70000), settleWithin(srcMoatTam(), 70000)
   ]).then(function () { stepDone('business'); });
