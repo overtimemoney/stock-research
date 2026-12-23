@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223022752';
+var APP_BUILD = 'stock-research-20261223022942';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -130,6 +130,11 @@ var FIRST_ROUTE = null;
  * for 10 minutes; the StockAnalysis fallbacks carry the load and
  * Nasdaq rejoins automatically when it answers again. */
 var nasdaqDownUntil = 0;
+try { nasdaqDownUntil = parseInt(localStorage.getItem('sr_nasdaq_down_until') || '0', 10) || 0; } catch (e) {}
+function benchNasdaq() {
+  nasdaqDownUntil = Date.now() + 60 * 60 * 1000;
+  try { localStorage.setItem('sr_nasdaq_down_until', String(nasdaqDownUntil)); } catch (e) {}
+}
 function relayFetch(url, opts) {
   opts = opts || {};
   var isNasdaq = url.indexOf('api.nasdaq.com') !== -1;
@@ -144,7 +149,7 @@ function relayFetch(url, opts) {
     var killer = setTimeout(function () {
       if (!done) {
         done = true;
-        if (isNasdaq) nasdaqDownUntil = Date.now() + 10 * 60 * 1000;
+        if (isNasdaq) benchNasdaq();
         reject(lastErr || new Error('data sources timed out'));
       }
     }, timeout);
@@ -167,7 +172,7 @@ function relayFetch(url, opts) {
         lastErr = e; pending--;
         if (!done && pending === 0) {
           done = true; clearTimeout(killer);
-          if (isNasdaq) nasdaqDownUntil = Date.now() + 10 * 60 * 1000;
+          if (isNasdaq) benchNasdaq();
           reject(lastErr || new Error('all relays failed'));
         }
       });
@@ -5657,7 +5662,7 @@ async function runSearch(ticker, fresh) {
   // The free relays fail in waves (rate limits, brief outages). Rather
   // than erroring on the first bad wave, retry the whole lookup a few
   // times with pauses — most waves clear within a minute.
-  for (var attempt = 1; attempt <= 3; attempt++) {
+  for (var attempt = 1; attempt <= 2; attempt++) {
     if (attempt > 1) scStepsReset();
     try {
       var d = await fetchStock(T, { fresh: !!fresh, onStep: function (id) { scStepDone(id); }, onStage: function (interim) {
@@ -5669,7 +5674,7 @@ async function runSearch(ticker, fresh) {
       scStepsEnd();
       return;
     } catch (e) {
-      if (attempt >= 3) {
+      if (attempt >= 2) {
         scStepsEnd();
         status.className = 'status err';
         /* If the skeleton is still up (nothing ever painted), put the
@@ -5688,7 +5693,7 @@ async function runSearch(ticker, fresh) {
           ? 'Couldn\'t refresh ' + T + ' — the data routes are having a bad stretch. You\'re still seeing your last saved data above; try Refresh again in a minute.'
           : (navigator.onLine === false
             ? 'You\'re offline — a new stock needs a connection to load. Your saved lists and stocks still work.'
-            : friendlyErr(e, 'Something went wrong fetching that ticker.') + ' (Tried 3 times — the data routes are having a bad stretch. Give it a minute and tap Research again.)');
+            : friendlyErr(e, 'Something went wrong fetching that ticker.') + ' (Tried twice — the data routes are having a bad stretch. Give it a minute and tap Research again.)');
         return;
       }
       status.innerHTML = sklStatusHtml();
@@ -6355,7 +6360,9 @@ async function loadProjectionTicker() {
     var peP = fetchPe5yAvg(T).catch(function () { return null; });
     var qmP = fetchQMetrics(T, 'y').catch(function () { return null; });
     var qmQP = fetchQMetrics(T, 'q').catch(function () { return null; });
-    var d = await fetchStock(T);
+    var d;
+    try { d = await fetchStock(T); }
+    catch (e1) { d = await fetchStock(T); }
     var pe5 = await peP;
     if (pe5) { d.pe5yAvg = pe5.avg; d.pe5yYears = pe5.years; d.peByYear = pe5.byYear; }
     var qm = await qmP;
