@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261220051423';
+var APP_BUILD = 'stock-research-20261223004320';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2000,8 +2000,11 @@ async function fetchPe5yAvg(T) {
     var recent = byYear.slice(-5);
     data = { avg: recent.reduce(function (a, p) { return a + p.pe; }, 0) / recent.length, years: recent.length, byYear: byYear };
   }
-  cache[T] = { day: day, data: data };
-  lsSet(PE5Y_KEY, cache);
+  /* Never day-cache a miss (2026-12-22): META's exit P/E came out
+   * 13.3 because a failed/short P/E-history read left thin history
+   * and the industry-median cap took over, with no retry until
+   * tomorrow. A miss retries next load. */
+  if (data) { cache[T] = { day: day, data: data }; lsSet(PE5Y_KEY, cache); }
   return data;
 }
 
@@ -6302,6 +6305,14 @@ async function loadProjectionTicker() {
     var qmQ = await qmQP;
     if (qmQ && qmQ.revenue) d.revQ = qmQ.revenue.slice();
     fillProjection(d);
+    /* If the P/E history read came back empty above, the exit P/E
+     * is running on thin history (industry-median cap). Retry the
+     * full exit-data load in the background and refresh the auto
+     * multiple when it lands -- manual overrides stay untouched
+     * (pjRefreshAutoMult guards that). */
+    if (!d.peByYear || d.peByYear.length < 3) {
+      pjEnsureExitData(d).then(function () { pjRefreshAutoMult(); });
+    }
     var bits = [];
     if (pjPeNote) bits.push(pjPeNote);
     if (isNum(d.price)) bits.push('price ' + fmtMoney(d.price));
