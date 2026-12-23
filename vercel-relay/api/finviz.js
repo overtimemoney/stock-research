@@ -22,8 +22,12 @@ export default async function handler(req) {
   if (!u) return new Response('missing url', { status: 400 });
   let target;
   try { target = new URL(u); } catch (e) { return new Response('bad url', { status: 400 }); }
-  if (target.hostname !== 'finviz.com') {
-    return new Response('finviz only', { status: 400 });
+  /* Nasdaq joined the allowlist 2026-12-22: Nasdaq began refusing
+   * Cloudflare egress on Dec 17 (520s), killing the multi-year EPS
+   * path in the app and scan. Vercel exits through AWS ranges -- a
+   * different door Nasdaq may still serve. */
+  if (target.hostname !== 'finviz.com' && target.hostname !== 'api.nasdaq.com') {
+    return new Response('allowlist only', { status: 400 });
   }
   const up = await fetch(target.toString(), {
     headers: {
