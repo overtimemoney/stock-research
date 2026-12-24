@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261224011258';
+var APP_BUILD = 'stock-research-20261224222939';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2054,6 +2054,17 @@ async function fetchPe5yAvg(T) {
   var cache = lsGet(PE5Y_KEY, {});
   var day = new Date().toDateString();
   if (cache[T] && cache[T].day === day) return cache[T].data;
+  /* Worker first (2026-12-24): the phone-side StockAnalysis read
+   * kept failing, leaving exit P/E on the industry cap with no
+   * visible loading state (NOW showed 14.4). */
+  try {
+    var wj = await relayJSON('https://api.mispricedstocks.app/pe-history?t=' + encodeURIComponent(T), 25000);
+    if (wj && wj.ok && wj.byYear && wj.byYear.length >= 3) {
+      var wdata = { avg: wj.avg, years: wj.years, byYear: wj.byYear };
+      cache[T] = { day: day, data: wdata }; lsSet(PE5Y_KEY, cache);
+      return wdata;
+    }
+  } catch (e) {}
   var html = await relayFetch('https://stockanalysis.com/stocks/' + encodeURIComponent(T) + '/financials/ratios/', {
     timeout: 25000,
     validate: function (t) { return t.indexOf('PE Ratio') !== -1; }
@@ -6404,6 +6415,7 @@ async function loadProjectionTicker() {
      * multiple when it lands -- manual overrides stay untouched
      * (pjRefreshAutoMult guards that). */
     if (!d.peByYear || d.peByYear.length < 3) {
+      pjPeNote = 'exit P/E still loading\u2026';
       pjEnsureExitData(d).then(function () { pjRefreshAutoMult(); });
     }
     var bits = [];
