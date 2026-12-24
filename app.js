@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261224000720';
+var APP_BUILD = 'stock-research-20261224001204';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -468,8 +468,8 @@ async function fetchStock(ticker, opts) {
 
   // --- Nasdaq: quote + summary + EPS forecasts ---
   var srcNasdaqInfo = async function () { try {
-    var info = await relayJSON('https://api.nasdaq.com/api/quote/' + encodeURIComponent(T) + '/info?assetclass=stocks');
-    var id = (info && info.data) || {};
+    var metaJ = await relayJSON('https://api.mispricedstocks.app/nq-meta?t=' + encodeURIComponent(T));
+    var id = (metaJ && metaJ.ok && metaJ.data && metaJ.data.info) || {};
     if (id.companyName) d.companyName = String(id.companyName).replace(/\s+(Common Stock|Class A.*|Common Shares)$/i, '').trim();
     if (id.exchange) d.exchange = id.exchange;
     var pd = id.primaryData || {};
@@ -486,8 +486,8 @@ async function fetchStock(ticker, opts) {
   } catch (e) { d.errors.push('Nasdaq quote: ' + e.message); } };
 
   var srcNasdaqSummary = async function () { try {
-    var sum = await relayJSON('https://api.nasdaq.com/api/quote/' + encodeURIComponent(T) + '/summary?assetclass=stocks');
-    var sd = (sum && sum.data && sum.data.summaryData) || {};
+    var metaJ2 = await relayJSON('https://api.mispricedstocks.app/nq-meta?t=' + encodeURIComponent(T));
+    var sd = (metaJ2 && metaJ2.ok && metaJ2.data && metaJ2.data.summary && metaJ2.data.summary.summaryData) || {};
     var mc = sd.MarketCap ? parseNum(sd.MarketCap.value) : null;
     if (isNum(mc) && !isNum(d.marketCap)) d.marketCap = mc;
     if (sd.Sector) d.sector = sd.Sector.value;
@@ -498,16 +498,9 @@ async function fetchStock(ticker, opts) {
   } catch (e) { d.errors.push('Nasdaq summary: ' + e.message); } };
 
   var srcNasdaqForecast = async function () { try {
-    var fc = await relayJSON('https://api.nasdaq.com/api/analyst/' + encodeURIComponent(T) + '/earnings-forecast?assetclass=stocks');
-    var rows = (fc && fc.data && fc.data.yearlyForecast && fc.data.yearlyForecast.rows) || [];
-    d.epsForecasts = rows.map(function (r) {
-      return {
-        fiscalEnd: r.fiscalEnd,
-        eps: typeof r.consensusEPSForecast === 'number' ? r.consensusEPSForecast : parseNum(r.consensusEPSForecast),
-        high: parseNum(r.highEPSForecast),
-        low: parseNum(r.lowEPSForecast),
-        n: parseNum(r.noOfEstimates)
-      };
+    var fc = await relayJSON('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
+    d.epsForecasts = ((fc && fc.rows) || []).map(function (r) {
+      return { fiscalEnd: r.fiscalEnd, eps: r.eps, n: r.n };
     }).filter(function (r) { return isNum(r.eps); });
     if (d.epsForecasts.length) d.sources.push('Nasdaq estimates');
   } catch (e) { d.errors.push('Nasdaq forecasts: ' + e.message); d.epsForecasts = []; } };
@@ -2910,11 +2903,9 @@ async function cycLoadGrowthOutlook(T) {
   var hit = all0 && all0[T];
   if (hit && hit.epsNDay === new Date().toDateString() && isNum(hit.epsN)) return hit.epsN;
   try {
-    var fc = await relayJSON('https://api.nasdaq.com/api/analyst/' + encodeURIComponent(T) + '/earnings-forecast?assetclass=stocks');
-    var rows = ((fc && fc.data && fc.data.yearlyForecast && fc.data.yearlyForecast.rows) || [])
-      .map(function (r) {
-        return typeof r.consensusEPSForecast === 'number' ? r.consensusEPSForecast : parseNum(r.consensusEPSForecast);
-      }).filter(function (v) { return isNum(v); });
+    var fc = await relayJSON('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
+    var rows = ((fc && fc.rows) || []).map(function (r) { return r.eps; })
+      .filter(function (v) { return isNum(v); });
     if (rows.length >= 2 && rows[0] > 0) {
       var g = (rows[1] / rows[0] - 1) * 100;
       var all = lsGet(CYC_KEY, {});
@@ -6801,11 +6792,10 @@ async function fetchQMetrics(T, freq) {
   data.est = yearly ? parseSAForecastMetrics(pages[3]) : null;
   data.estEps = [];
   try {
-    var fc = await relayJSON('https://api.nasdaq.com/api/analyst/' + encodeURIComponent(T) + '/earnings-forecast?assetclass=stocks');
-    var tbl = yearly ? (fc && fc.data && fc.data.yearlyForecast) : (fc && fc.data && fc.data.quarterlyForecast);
-    var q = (tbl && tbl.rows) || [];
+    var fc = await relayJSON('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T));
+    var q = yearly ? ((fc && fc.rows) || []) : ((fc && fc.qrows) || []);
     data.estEps = q.map(function (r) {
-      return { label: qmEstLabel(r.fiscalEnd), eps: typeof r.consensusEPSForecast === 'number' ? r.consensusEPSForecast : parseNum(r.consensusEPSForecast) };
+      return { label: qmEstLabel(r.fiscalEnd), eps: r.eps };
     }).filter(function (r) { return isNum(r.eps); });
   } catch (e) {}
   data.ticker = T;
@@ -8940,8 +8930,8 @@ async function fetchLightPrice(T) {
   var hit = cache[T];
   if (hit && hit.data && isNum(hit.data.price) && (Date.now() - hit.ts) < CACHE_TTL) return hit.data.price;
   try {
-    var info = await relayJSON('https://api.nasdaq.com/api/quote/' + encodeURIComponent(T) + '/info?assetclass=stocks');
-    var p = parseNum(info && info.data && info.data.primaryData && info.data.primaryData.lastSalePrice);
+    var metaJ = await relayJSON('https://api.mispricedstocks.app/nq-meta?t=' + encodeURIComponent(T));
+    var p = parseNum(metaJ && metaJ.ok && metaJ.data && metaJ.data.info && metaJ.data.info.primaryData && metaJ.data.info.primaryData.lastSalePrice);
     if (isNum(p)) return p;
   } catch (e) {}
   var d = await fetchStock(T);
@@ -8997,7 +8987,7 @@ async function fetchWlValuation(T) {
     relayFetch('https://finviz.com/stock?t=' + encodeURIComponent(T), {
       validate: function (t) { return t.indexOf('snapshot-td-label') !== -1; }
     }).catch(function () { return null; }),
-    aux ? Promise.resolve(null) : relayJSON('https://api.nasdaq.com/api/analyst/' + encodeURIComponent(T) + '/earnings-forecast?assetclass=stocks').catch(function () { return null; }),
+    aux ? Promise.resolve(null) : relayJSON('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T)).catch(function () { return null; }),
     aux ? Promise.resolve(null) : relayFetch('https://stockanalysis.com/stocks/' + encodeURIComponent(T) + '/forecast/', {
       timeout: 20000,
       validate: function (t) { return t.indexOf('Fiscal Year') !== -1 && t.indexOf('Revenue') !== -1; }
@@ -9011,15 +9001,8 @@ async function fetchWlValuation(T) {
     d.epsForecasts = aux.epsForecasts || [];
     if (aux.revPath) d.revPath = aux.revPath;
   } else {
-    var rows = (parts[1] && parts[1].data && parts[1].data.yearlyForecast && parts[1].data.yearlyForecast.rows) || [];
-    d.epsForecasts = rows.map(function (r) {
-      return {
-        fiscalEnd: r.fiscalEnd,
-        eps: typeof r.consensusEPSForecast === 'number' ? r.consensusEPSForecast : parseNum(r.consensusEPSForecast),
-        high: parseNum(r.highEPSForecast),
-        low: parseNum(r.lowEPSForecast),
-        n: parseNum(r.noOfEstimates)
-      };
+    d.epsForecasts = ((parts[1] && parts[1].rows) || []).map(function (r) {
+      return { fiscalEnd: r.fiscalEnd, eps: r.eps, n: r.n };
     }).filter(function (r) { return isNum(r.eps); });
     if (parts[2]) {
       var rp = parseSAForecast(parts[2]);
@@ -9428,13 +9411,9 @@ function earnDays() {
 }
 async function earnFetchDay(iso) {
   try {
-    var txt = await relayFetch('https://api.nasdaq.com/api/calendar/earnings?date=' + iso);
-    if (!txt) return null;
-    var j = JSON.parse(txt);
-    var rows = (j && j.data && j.data.rows) || [];
-    return rows.map(function (r) {
-      return { s: String(r.symbol || '').toUpperCase(), n: r.name || '', t: r.time || '', eps: r.epsForecast || '' };
-    }).filter(function (r) { return r.s; });
+    var j = await relayJSON('https://api.mispricedstocks.app/earn-cal?date=' + iso);
+    if (!j || !j.ok) return null;
+    return (j.rows || []).filter(function (r) { return r.s; });
   } catch (e) { return null; }
 }
 function earnRender(box, cache, tickers) {
@@ -10390,9 +10369,9 @@ async function scanRefreshReporters() {
       if ((todayMs - ms) / 86400000 > 10) continue;
       var iso = pfKeyToISO(pfDkey(new Date(ms)));
       try {
-        var cal = await relayJSON('https://api.nasdaq.com/api/calendar/earnings?date=' + iso);
-        var rows = (cal && cal.data && cal.data.rows) || [];
-        rows.forEach(function (r) { if (r.symbol && ds.recs[r.symbol]) reporters[r.symbol] = 1; });
+        var cal = await relayJSON('https://api.mispricedstocks.app/earn-cal?date=' + iso);
+        var rows = (cal && cal.ok && cal.rows) || [];
+        rows.forEach(function (r) { if (r.s && ds.recs[r.s]) reporters[r.s] = 1; });
       } catch (e) {}
     }
     var list = Object.keys(reporters);
@@ -14363,14 +14342,6 @@ async function tickerSuggestionsFetch(q) {
       return { symbol: x.symbol, name: x.longname || x.shortname || '', exch: x.exchDisp || x.exchange || '' };
     });
     if (yq.length) return yq.slice(0, 7);
-  } catch (e) {}
-  try {
-    var n = await relayJSON('https://api.nasdaq.com/api/autocomplete/slookup/10?search=' + encodeURIComponent(query));
-    return ((n && n.data) || []).filter(function (x) {
-      return x && x.symbol && x.asset === 'STOCKS';
-    }).slice(0, 7).map(function (x) {
-      return { symbol: x.symbol, name: (x.name || '').replace(/\s+Common Stock$/i, ''), exch: x.exchange || '' };
-    });
   } catch (e) {}
   return [];
 }
