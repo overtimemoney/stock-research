@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261224222939';
+var APP_BUILD = 'stock-research-20261224223230';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -100,8 +100,9 @@ var RELAYS = [
   function (u) { return 'https://api.mispricedstocks.app/?url=' + encodeURIComponent(u); },
   // Same Worker on its workers.dev hostname — kept in the race as a
   // fallback in case the custom domain ever has a DNS/cert hiccup.
-  function (u) { return 'https://stock-research-relay.supplessayings-6e6.workers.dev/?url=' + encodeURIComponent(u); },
-  function (u) { return 'https://api.cors.lol/?url=' + encodeURIComponent(u); }
+  function (u) { return 'https://stock-research-relay.supplessayings-6e6.workers.dev/?url=' + encodeURIComponent(u); }
+  /* cors.lol dropped 2026-12-24: dead public relay, same dead-weight
+   * problem as codetabs/allorigins before it. */
   /* codetabs and corsproxy.io were dropped 2026-11-10: codetabs
    * returned origin-error 522s after ~20 s on every probe, and
    * corsproxy.io sits behind a 401 auth wall -- both were dead weight
