@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261223041418';
+var APP_BUILD = 'stock-research-20261224000720';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5284,23 +5284,13 @@ async function fetchHolders(T) {
   var hit = all[T];
   if (hit && hit.day === new Date().toDateString() && hit.list && hit.list.length) return hit;
   try {
-    var j = await relayJSON('https://api.nasdaq.com/api/company/' + encodeURIComponent(T) + '/institutional-holdings?assetclass=stocks', 20000);
-    var data = j && j.data;
-    if (!data) return null;
-    var sum = data.ownershipSummary || {};
-    var sharesOutM = holdersNum((sum.ShareoutstandingTotal || {}).value); // millions
-    var rows = (((data.holdingsTransactions || {}).table || {}).rows) || [];
-    var list = rows.map(function (r) {
-      var shares = holdersNum(r.sharesHeld);
-      return { name: r.ownerName || '', date: r.date || '', shares: shares,
-        pct: (isNum(shares) && sharesOutM) ? shares / (sharesOutM * 1e6) * 100 : null,
-        chg: holdersNum(r.sharesChangePCT) };
-    }).filter(function (h) { return h.name && isNum(h.shares); });
-    list.sort(function (a, b) { return b.shares - a.shares; });
-    list = list.slice(0, 15);
-    if (!list.length) return null;
-    var out = { day: new Date().toDateString(), instPct: (sum.SharesOutstandingPCT || {}).value || '',
-      count: holdersNum((data.holdingsTransactions || {}).institutionalHolders), list: list };
+    /* Nasdaq direct is fingerprint-blocked (2026-12-17): the worker
+     * serves the runner-fed cache and queues misses (2026-12-23). */
+    var j = await relayJSON('https://api.mispricedstocks.app/holders?t=' + encodeURIComponent(T), 20000);
+    var data = j && j.ok && j.data;
+    if (!data || !data.list || !data.list.length) return null;
+    var out = { day: new Date().toDateString(), instPct: data.instPct || '',
+      count: holdersNum(data.count), list: data.list };
     all[T] = out;
     lsSet(HOLDERS_KEY, all);
     return out;
@@ -5317,11 +5307,11 @@ function openHolders(d) {
   var head = '<div class="hld-title">Holders</div><div class="hld-sub">' + esc(d.name || d.ticker) + ' · ' + esc(d.ticker) + '</div>';
   ov.hidden = false;
   setMainLock('holders', true);
-  body.innerHTML = head + sklHoldersHtml();
+  body.innerHTML = head + '<div class="status">Loading holders\u2026</div>' + sklHoldersHtml();
   fetchHolders(d.ticker).then(function (h) {
     if (ov.hidden) return;
     if (!h) {
-      body.innerHTML = head + '<div class="status">No institutional holdings data for ' + esc(d.ticker) + ' — some funds, ADRs and very small companies aren\'t covered.</div>';
+      body.innerHTML = head + '<div class="status">Holders for ' + esc(d.ticker) + ' are still loading in. Check back in a few minutes.</div>';
       return;
     }
     var html = head + '<div class="hld-sum">';
