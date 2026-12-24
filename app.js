@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261224011212';
+var APP_BUILD = 'stock-research-20261224011258';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -49,6 +49,7 @@ function fmtNum(n, dec) {
   if (Math.abs(n) >= 1e12) return (n < 0 ? '-' : '') + fmtHugeAbs(Math.abs(n));
   return n.toLocaleString('en-US', { minimumFractionDigits: dec == null ? 2 : dec, maximumFractionDigits: dec == null ? 2 : dec });
 }
+function fmtPts(n) { return isNum(n) ? String(Math.round(n * 10) / 10) : '—'; }
 function fmtPct(n, dec) {
   if (!isNum(n)) return '—';
   var a = Math.abs(n);
@@ -4964,7 +4965,7 @@ function renderScorecard(d) {
     html += '<table class="factors"><tr><th>Factor</th><th>Value</th><th class="num">Points</th></tr>';
     sc.factors.forEach(function (f, fi) {
       var ik = FACTOR_INFO[f.name];
-      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-v' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtNum(f.pts, 1) + '</strong> / ' + fmtNum(f.max, 1)) + '</button></td></tr>';
+      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-v' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtPts(f.pts) + '</strong> / ' + fmtPts(f.max)) + '</button></td></tr>';
       if (ik) html += '<tr class="info-row"><td colspan="3">' + infoText(ik) + '</td></tr>';
       html += '<tr class="math-row" id="math-v' + fi + '" hidden><td colspan="3"><div class="math-box">' + esc(f.math) + '</div></td></tr>';
     });
@@ -4998,7 +4999,7 @@ function renderScorecard(d) {
     html += '<table class="factors"><tr><th>Safety factor</th><th>Value</th><th class="num">Safety pts</th></tr>';
     rk.factors.forEach(function (f, fi) {
       var ik = FACTOR_INFO[f.name];
-      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-r' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtNum(f.max - f.pts, 1) + '</strong> / ' + fmtNum(f.max, 1)) + '</button></td></tr>';
+      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-r' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtPts(f.max - f.pts) + '</strong> / ' + fmtPts(f.max)) + '</button></td></tr>';
       if (ik) html += '<tr class="info-row"><td colspan="3">' + infoText(ik) + '</td></tr>';
       html += '<tr class="math-row" id="math-r' + fi + '" hidden><td colspan="3"><div class="math-box">' + esc(f.sMath || f.math) + '</div></td></tr>';
     });
