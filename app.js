@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226191404';
+var APP_BUILD = 'stock-research-20261226205537';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -626,6 +626,13 @@ async function fetchStock(ticker, opts) {
       if (srows.length >= 3) {
         d.epsForecasts = srows;
         d.sources.push('Shoofa estimates');
+        /* Shoofa revenue fills revPath when StockAnalysis failed
+         * (OUST 2026-12-26: builder Rev/sh stayed 0.00). */
+        if (!d.revPath || d.revPath.length < 2) {
+          var srp = srows.filter(function (r) { return isNum(r.rev) && r.rev > 0; })
+            .map(function (r) { return { label: 'FY' + r.fiscalEnd, rev: r.rev, est: true }; });
+          if (srp.length >= 2) d.revPath = srp;
+        }
       }
     } catch (e) { /* backup path stays */ }
   } catch (e) { /* backup path stays */ } };
