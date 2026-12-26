@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226164852';
+var APP_BUILD = 'stock-research-20261226181003';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -465,7 +465,13 @@ async function fetchStock(ticker, opts) {
    * until earnings. */
   if (!opts.fresh && hit && hit.data && isNum(hit.data.price)) {
     var earnMs = hit.data.earnNext ? Date.parse(hit.data.earnNext + 'T23:59:59') : NaN;
-    var fundValid = isNum(earnMs) && Date.now() < earnMs &&
+    /* An incomplete record never rides the long cache (OUST
+     * 2026-12-26: a load missing its revenue path cached until
+     * earnings, so growth % stayed blank). Require the growth
+     * inputs before trusting it. */
+    var complete = (hit.data.revPath && hit.data.revPath.length >= 3) ||
+      (hit.data.epsForecasts && hit.data.epsForecasts.length >= 2);
+    var fundValid = complete && isNum(earnMs) && Date.now() < earnMs &&
       (Date.now() - hit.ts) < 45 * 864e5;
     if (fundValid) {
       var cd = hit.data;
