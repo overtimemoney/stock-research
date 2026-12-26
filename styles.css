@@ -387,6 +387,17 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
 .more-body .ceo-body { margin-left: 10px; }
 .ceo-meta { font-size: 15px; font-weight: 700; color: var(--ink2); margin: 0 0 8px; }
 .ceo-body { margin-bottom: 2px; }
+/* Accordion bodies animated by ddAnimBody (2026-12-26): while the
+ * height animation runs, overflow:hidden makes the body a block
+ * formatting context, so the first child's top margin stops
+ * collapsing through it and the first line hops down by that
+ * margin (2px on More's Next earnings line, 8px when Moat's
+ * verdict line is first), then hops back when overflow clears.
+ * Zeroing the first-child chain's top margin removes the hop
+ * with no at-rest change: the toggle's own bottom margin (2px
+ * on More, 8px on sub-toggles) already provides the collapsed
+ * gap at rest, and now provides the same gap mid-animation. */
+.dd-body > :first-child, .dd-body > :first-child > :first-child { margin-top: 0; }
 .more-sec + .more-sec { border-top: 1px solid var(--row-line); margin-top: 8px; padding-top: 8px; }
 .biz-line { font-size: 15px; line-height: 1.45; color: var(--ink); margin: 2px 0 9px; }
 /* Moat / Competitors / TAM dropdown bodies (2026-11-15) */

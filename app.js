@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226162842';
+var APP_BUILD = 'stock-research-20261226164259';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4147,6 +4147,13 @@ function infoText(key) {
  * moved, so a normal toggle never yanks the page. */
 function ddAnimBody(body, open) {
   if (!body) return;
+  /* Tag every animated body so styles.css can zero the first
+   * child's top margin (see .dd-body there): overflow:hidden
+   * during the animation stops that margin collapsing through
+   * the body, which made the first line hop down ~2px for the
+   * animation and back up at the end (Justin's video,
+   * 2026-12-26). The class persists after the first toggle. */
+  try { body.classList.add('dd-body'); } catch (e) {}
   var reduced = false;
   try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   /* Capture where the body is right now so a reversal mid-flight
