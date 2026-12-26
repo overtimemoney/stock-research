@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226034748';
+var APP_BUILD = 'stock-research-20261226035042';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6809,7 +6809,15 @@ async function fetchQMetrics(T, freq) {
   var yearly = freq === 'y';
   var cache = lsGet(QM_KEY, {});
   var day = new Date().toDateString();
-  if (cache[T] && cache[T].day === day && cache[T][freq] && 'shares' in cache[T][freq] && 'bsDebt' in cache[T][freq] && 'costRev' in cache[T][freq]) return cache[T][freq];
+  /* Statements change quarterly (2026-12-25): 30-day cache, not
+   * same-day. Analyst-estimate fields inside (est) are dropped on
+   * a cache hit per Justin's no-cached-estimates ruling. */
+  if (cache[T] && cache[T][freq] && cache[T].ts && (Date.now() - cache[T].ts) < 30 * 864e5 &&
+      'shares' in cache[T][freq] && 'bsDebt' in cache[T][freq] && 'costRev' in cache[T][freq]) {
+    var qhit = cache[T][freq];
+    if (qhit.est) { qhit = Object.assign({}, qhit); delete qhit.est; }
+    return qhit;
+  }
   var base = 'https://stockanalysis.com/stocks/' + encodeURIComponent(T) + '/financials/';
   var suffix = yearly ? '' : '?p=quarterly';
   var needle = yearly ? 'Fiscal Year' : 'Fiscal Quarter';
@@ -6858,7 +6866,7 @@ async function fetchQMetrics(T, freq) {
     }).filter(function (r) { return isNum(r.eps); });
   } catch (e) {}
   data.ticker = T;
-  if (!cache[T] || cache[T].day !== day) cache[T] = { day: day };
+  if (!cache[T] || !cache[T].ts || (Date.now() - cache[T].ts) >= 30 * 864e5) cache[T] = { day: day, ts: Date.now() };
   cache[T][freq] = data;
   lsSet(QM_KEY, cache);
   return data;
