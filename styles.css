@@ -371,7 +371,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
 .ceo-prev { font-size: 15px; color: var(--ink2); line-height: 1.45; margin: 0 0 8px; }
 .ceo-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 0; margin: 2px 0 8px; cursor: pointer; font: inherit; text-align: left; }
 .ceo-toggle .ceo-line { margin: 0; }
-.ceo-chev { color: var(--gold); font-size: 12px; flex: none; margin-left: 10px; transition: transform 160ms ease-out; }
+.ceo-chev { color: var(--gold); font-size: 12px; flex: none; margin-left: 10px; transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .ceo-toggle[aria-expanded="true"] .ceo-chev { transform: rotate(180deg); }
 /* Main-vs-sub dropdown hierarchy (2026-11-19): the scorecard's
  * "More" toggle PARENTS the Moat / Competitors / Market size
@@ -382,7 +382,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
  * a glance. One highlighted level only. */
 .ceo-toggle.more-toggle { min-height: 48px; padding: 12px 2px; margin: 12px 0 2px; border-top: 1px solid var(--line); border-radius: 0; }
 .ceo-toggle.more-toggle .ceo-line { font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: .01em; }
-.ceo-toggle.more-toggle .ceo-chev { font-size: 15px; }
+.ceo-toggle.more-toggle .ceo-chev { font-size: 15px; transition-duration: 300ms; } /* matches More's height-scaled ~300ms+ body animation (2026-12-26) */
 .more-body .ceo-toggle { padding-left: 10px; }
 .more-body .ceo-body { margin-left: 10px; }
 .ceo-meta { font-size: 15px; font-weight: 700; color: var(--ink2); margin: 0 0 8px; }
@@ -1520,7 +1520,7 @@ h1, h2, h3, h4, .ob-q, .sc-name { text-wrap: balance; }
  *    virtualization is N/A everywhere.
  * 5) ~150ms open/close -- ddAnimBody and setInfoOpen in app.js. */
 .ceo-toggle { min-height: 48px; border-radius: 10px; }
-.ceo-chev { transition-duration: 150ms; }
+.ceo-chev { transition-duration: 200ms; } .ceo-toggle.more-toggle .ceo-chev { transition-duration: 300ms; }
 select { min-height: 48px; }
 .qm-picker-btn { min-height: 48px; }
 .qm-opt { min-height: 48px; }

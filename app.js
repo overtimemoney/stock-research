@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226040657';
+var APP_BUILD = 'stock-research-20261226162842';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4119,36 +4119,108 @@ function infoText(key) {
  * handed back to the stylesheet so the explainer reflows on rotation. */
 /* Dropdown kit (2026-11-21, Justin's five dropdown rules): every
  * collapsible panel in the app opens and closes through this one
- * helper -- a ~150ms height animation, fast enough to feel instant,
- * slow enough to feel smooth. (The \u24d8 explainers run the same
- * 150ms through setInfoOpen just below.) Reduced-motion users get
- * the instant flip instead. */
+ * helper. (The \u24d8 explainers run 150ms through setInfoOpen just
+ * below.) Reduced-motion users get the instant flip instead.
+ *
+ * Duration scales with height (2026-12-26, Justin's phone video of
+ * the More toggle): a flat 150ms is right for a small picker, but
+ * the More body is over a screen tall, so 150ms read as a jump cut
+ * and the section below teleported. Open duration is
+ * clamp(150, 120 + height * 0.18, 340)ms -- 150ms up to ~170px,
+ * ~228ms at 600px, ~336ms at 1200px, capped at 340ms so nothing
+ * feels slow (ux-motion: large panels up to ~400ms). Closing runs
+ * at 80% of opening (fast closing: the user is already done with
+ * it) with an ease-out curve instead of ease-in, which used to
+ * accelerate into the abrupt hidden flip. Content fades the full
+ * 0<->1 range so the expansion reads as one motion.
+ *
+ * Interruptible: a mid-animation reversal starts from the height
+ * and opacity currently on screen, not from full/zero.
+ *
+ * Scroll anchoring: reflowing a tall body can make the browser
+ * shift the scroll position (scroll anchoring picking a node below
+ * the fold, or scrollTop clamping as the page shrinks on close),
+ * which showed up as the page lurching after More settled. While
+ * animating, browser scroll anchoring is disabled on the scroller
+ * and the toggle header's viewport position is held steady frame
+ * by frame; the correction only fires if the header actually
+ * moved, so a normal toggle never yanks the page. */
 function ddAnimBody(body, open) {
   if (!body) return;
   var reduced = false;
   try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-  if (body._ddAnim) { try { body._ddAnim.cancel(); } catch (e) {} body._ddAnim = null; }
-  if (reduced || typeof body.animate !== 'function') { body.hidden = !open; body.style.overflow = ''; return; }
-  if (open) {
-    body.hidden = false;
-    var h = body.scrollHeight;
-    if (!h) return;
-    body.style.overflow = 'hidden';
-    var a = body.animate(
-      [{ height: '0px', opacity: 0.5 }, { height: h + 'px', opacity: 1 }],
-      { duration: 150, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    body._ddAnim = a;
-    a.onfinish = function () { if (body._ddAnim === a) { body._ddAnim = null; body.style.overflow = ''; } };
-  } else {
-    var h2 = body.scrollHeight;
-    if (!h2) { body.hidden = true; return; }
-    body.style.overflow = 'hidden';
-    var a2 = body.animate(
-      [{ height: h2 + 'px', opacity: 1 }, { height: '0px', opacity: 0.5 }],
-      { duration: 150, easing: 'ease-in' });
-    body._ddAnim = a2;
-    a2.onfinish = function () { if (body._ddAnim === a2) { body._ddAnim = null; body.style.overflow = ''; body.hidden = true; } };
+  /* Capture where the body is right now so a reversal mid-flight
+   * continues from the rendered height/opacity. */
+  var curH = null, curO = null;
+  if (body._ddAnim && !body.hidden) {
+    try { curH = body.getBoundingClientRect().height; } catch (e) {}
+    try { curO = parseFloat(window.getComputedStyle(body).opacity); } catch (e) {}
+    if (!isFinite(curO)) curO = null;
   }
+  if (body._ddAnim) { try { body._ddAnim.cancel(); } catch (e) {} body._ddAnim = null; }
+  if (body._ddAnchorStop) { try { body._ddAnchorStop(); } catch (e) {} body._ddAnchorStop = null; }
+  if (reduced || typeof body.animate !== 'function') { body.hidden = !open; body.style.overflow = ''; return; }
+  if (open) body.hidden = false;
+  var h = body.scrollHeight;
+  if (!h) { body.hidden = !open; body.style.overflow = ''; return; }
+  var openDur = Math.round(Math.min(340, Math.max(150, 120 + h * 0.18)));
+  var dur = open ? openDur : Math.max(120, Math.round(openDur * 0.8));
+  var fromH = curH != null ? curH : (open ? 0 : h);
+  var toH = open ? h : 0;
+  var fromO = curO != null ? curO : (open ? 0 : 1);
+  var toO = open ? 1 : 0;
+  /* If reversing, scale the duration by the distance left to travel
+   * so the speed stays consistent instead of crawling the last bit. */
+  if (curH != null && h > 0) dur = Math.max(90, Math.round(dur * Math.abs(toH - fromH) / h));
+  body.style.overflow = 'hidden';
+  var a = body.animate(
+    [{ height: fromH + 'px', opacity: fromO }, { height: toH + 'px', opacity: toO }],
+    { duration: dur, easing: open ? 'cubic-bezier(0.23, 1, 0.32, 1)' : 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  body._ddAnim = a;
+  /* Hold the toggle header still on screen while the body reflows. */
+  try {
+    var header = body.previousElementSibling;
+    var scroller = body.closest ? (body.closest('main') || document.scrollingElement) : null;
+    if (header && scroller && typeof requestAnimationFrame === 'function') {
+      var top0 = header.getBoundingClientRect().top;
+      var vh = window.innerHeight || 0;
+      if (top0 > -80 && top0 < vh) {
+        scroller._ddAnchorCount = (scroller._ddAnchorCount || 0) + 1;
+        if (scroller._ddAnchorCount === 1) {
+          scroller._ddPrevAnchor = scroller.style.overflowAnchor || '';
+          scroller.style.overflowAnchor = 'none';
+        }
+        var stopped = false;
+        var release = function () {
+          if (stopped) return;
+          stopped = true;
+          scroller._ddAnchorCount = Math.max(0, (scroller._ddAnchorCount || 1) - 1);
+          if (!scroller._ddAnchorCount) scroller.style.overflowAnchor = scroller._ddPrevAnchor || '';
+          if (body._ddAnchorStop === release) body._ddAnchorStop = null;
+        };
+        body._ddAnchorStop = release;
+        var hold = function () {
+          if (stopped || body._ddAnim !== a) { release(); return; }
+          try {
+            var delta = header.getBoundingClientRect().top - top0;
+            if (Math.abs(delta) > 1) scroller.scrollTop += delta;
+          } catch (e) {}
+          requestAnimationFrame(hold);
+        };
+        requestAnimationFrame(hold);
+      }
+    }
+  } catch (e) {}
+  a.onfinish = function () {
+    if (body._ddAnim !== a) return;
+    body._ddAnim = null;
+    body.style.overflow = '';
+    if (!open) body.hidden = true;
+    if (body._ddAnchorStop) { try { body._ddAnchorStop(); } catch (e) {} body._ddAnchorStop = null; }
+  };
+  a.oncancel = function () {
+    if (body._ddAnchorStop) { try { body._ddAnchorStop(); } catch (e) {} body._ddAnchorStop = null; }
+  };
 }
 function setInfoOpen(txt, open) {
   if (!txt) return;
