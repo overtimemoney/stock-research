@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226034316';
+var APP_BUILD = 'stock-research-20261226034748';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -484,6 +484,17 @@ async function fetchStock(ticker, opts) {
           if (isNum(cd.high52) && np > cd.high52) cd.high52 = np;
           cd.fetchedAt = Date.now();
         }
+      } catch (e) {}
+      /* Analyst estimates never ride the fundamentals cache
+       * (Justin's ruling, 2026-12-25): refresh the EPS path on
+       * every load. The worker call is fast and the runner keeps
+       * its copy fresh. */
+      try {
+        var ej = await relayJSON('https://api.mispricedstocks.app/eps-path?t=' + encodeURIComponent(T), 8000);
+        var erows = ((ej && ej.rows) || []).map(function (r) {
+          return { fiscalEnd: r.fiscalEnd, eps: r.eps, n: r.n };
+        }).filter(function (r) { return isNum(r.eps); });
+        if (erows.length >= 2) cd.epsForecasts = erows;
       } catch (e) {}
       cd.fromCache = true;
       cd.fundCached = true;
