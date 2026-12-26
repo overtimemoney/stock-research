@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226035042';
+var APP_BUILD = 'stock-research-20261226035256';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -16274,7 +16274,19 @@ if (typeof document !== 'undefined' && document.getElementById) {
     if (client) return Promise.resolve(client);
     return loadSupabaseLib().then(function (ok) {
       if (!ok) return null;
-      try { client = window.supabase.createClient(url, anonKey); } catch (e) { client = null; }
+      try {
+        client = window.supabase.createClient(url, anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true,
+            detectSessionInUrl: true, storage: window.localStorage }
+        });
+      } catch (e) { client = null; }
+      /* Ask iOS to treat our storage as persistent (2026-12-25:
+       * Justin was signed out on every close -- WebKit evicts
+       * script-writable storage under pressure, and the session
+       * token lives there). Installed PWAs usually get granted. */
+      try {
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      } catch (e) {}
       return client;
     });
   }
