@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226205537';
+var APP_BUILD = 'stock-research-20261226211930';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2482,7 +2482,11 @@ function pjRevRows(d) {
     if (isNum(d.ps) && d.ps > 0 && isNum(baseRev0)) sh = (d.ps * baseRev0) / d.price;
   }
   if (!sh || !(sh > 0)) return null;
-  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
+  var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; })
+    .map(function (r) {
+      /* Cached paths from before 2026-12-26 may carry millions. */
+      return r.rev < 1e6 ? { label: r.label, rev: r.rev * 1e6, est: r.est } : r;
+    });
   if (rp.length < 2) return null;
   var actuals = rp.filter(function (r) { return !r.est; });
   var ests = rp.filter(function (r) { return r.est; });
@@ -2856,14 +2860,16 @@ function revPathFromQm(qm) {
     var m = String(p).match(/(\d{4})/);
     if (!m) return;
     var rev = qm.revenue ? qmToMillions(qm.revenue[i]) : null;
-    if (isNum(rev) && rev > 0) byLabel['FY' + m[1]] = { label: 'FY' + m[1], rev: rev, est: false };
+    /* revPath rev is DOLLARS everywhere (parseSAForecast shape);
+     * millions here made builder Rev/sh 0.00 (OUST 2026-12-26). */
+    if (isNum(rev) && rev > 0) byLabel['FY' + m[1]] = { label: 'FY' + m[1], rev: rev * 1e6, est: false };
   });
   var est = (qm.est && qm.est.revenue) || [];
   est.forEach(function (e) {
     var m = String(e.plabel || '').match(/(\d{4})/);
     if (!m) return;
     var label = 'FY' + m[1];
-    if (!byLabel[label] && isNum(e.value) && e.value > 0) byLabel[label] = { label: label, rev: qmToMillions(e.value), est: true };
+    if (!byLabel[label] && isNum(e.value) && e.value > 0) byLabel[label] = { label: label, rev: qmToMillions(e.value) * 1e6, est: true };
   });
   var out = Object.keys(byLabel).map(function (k) { return byLabel[k]; });
   out.sort(function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; });
