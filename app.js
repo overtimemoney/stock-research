@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226181003';
+var APP_BUILD = 'stock-research-20261226190119';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -2451,8 +2451,18 @@ function pjModeFor(d) {
  * the last actual year is the base (the TTM stand-in), then the
  * analyst estimate years. Shares = market cap / price. */
 function pjRevRows(d) {
-  if (!d || !isNum(d.marketCap) || !isNum(d.price) || d.price <= 0 || d.marketCap <= 0) return null;
-  var sh = d.marketCap / d.price;
+  if (!d || !isNum(d.price) || d.price <= 0) return null;
+  /* Shares from market cap, else back them out of P/S and the
+   * revenue path (OUST 2026-12-26: market cap missing on the
+   * phone record left Rev/sh at 0.00 and growth blank). */
+  var sh = (isNum(d.marketCap) && d.marketCap > 0) ? d.marketCap / d.price : null;
+  if (!sh) {
+    var rp0 = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
+    var act0 = rp0.filter(function (r) { return !r.est; });
+    var baseRev0 = act0.length ? act0[act0.length - 1].rev : (rp0.length ? rp0[0].rev : null);
+    if (isNum(d.ps) && d.ps > 0 && isNum(baseRev0)) sh = (d.ps * baseRev0) / d.price;
+  }
+  if (!sh || !(sh > 0)) return null;
   var rp = (d.revPath || []).filter(function (r) { return r && isNum(r.rev) && r.rev > 0; });
   if (rp.length < 2) return null;
   var actuals = rp.filter(function (r) { return !r.est; });
