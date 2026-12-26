@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226035714';
+var APP_BUILD = 'stock-research-20261226040657';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12763,7 +12763,7 @@ function briefFactsText(d) {
      * current ratio of 12.08", "boosted by a good debt-to-equity
      * ratio" at 17.68). */
     var eff = function (f) { return invert ? (f.max - f.pts) : f.pts; };
-    var fs = (factors || []).filter(function (f) { return f.max > 0; }).slice().sort(function (a, b) { return (eff(b) / b.max) - (eff(a) / a.max); });
+    var fs = (factors || []).filter(function (f) { return f.max > 0 && !/beta/i.test(f.name || ''); }).slice().sort(function (a, b) { return (eff(b) / b.max) - (eff(a) / a.max); });
     if (!fs.length) return;
     var fmtF = function (f) { return f.name + ' (' + f.display + ', ' + eff(f) + ' of ' + f.max + ' points)'; };
     var line = label + ' score, strongest factors: ' + fs.slice(0, 2).map(fmtF).join('; ');
@@ -12778,7 +12778,7 @@ function briefFactsText(d) {
   if (isNum(d.grossMargin)) fin.push('gross margin ' + fmtNum(d.grossMargin, 1) + ' percent');
   if (isNum(d.epsGrowthNextY)) fin.push('earnings expected to grow ' + fmtNum(d.epsGrowthNextY, 0) + ' percent next year');
   if (isNum(d.debtEq)) fin.push('debt to equity ' + fmtNum(d.debtEq, 2));
-  if (isNum(d.beta)) fin.push('beta ' + fmtNum(d.beta, 2));
+  /* Beta never enters the briefing (Justin's ruling, 2026-12-25). */
   if (fin.length) LS.push('Key figures: ' + fin.join(', ') + '.');
   if (isNum(d.epsTTM)) LS.push('Earnings per share over the last twelve months: $' + fmtNum(d.epsTTM, 2) + '.');
   var fc = (d.epsForecasts || []).filter(function (r) { return r && isNum(r.eps); }).slice(0, 4);
