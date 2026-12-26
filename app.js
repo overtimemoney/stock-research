@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226190119';
+var APP_BUILD = 'stock-research-20261226191404';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -469,8 +469,9 @@ async function fetchStock(ticker, opts) {
      * 2026-12-26: a load missing its revenue path cached until
      * earnings, so growth % stayed blank). Require the growth
      * inputs before trusting it. */
-    var complete = (hit.data.revPath && hit.data.revPath.length >= 3) ||
-      (hit.data.epsForecasts && hit.data.epsForecasts.length >= 2);
+    var complete = isNum(hit.data.marketCap) && hit.data.marketCap > 0 &&
+      ((hit.data.revPath && hit.data.revPath.length >= 3) ||
+       (hit.data.epsForecasts && hit.data.epsForecasts.length >= 2));
     var fundValid = complete && isNum(earnMs) && Date.now() < earnMs &&
       (Date.now() - hit.ts) < 45 * 864e5;
     if (fundValid) {
@@ -1058,8 +1059,19 @@ async function fetchStock(ticker, opts) {
     }
     throw new Error('Could not load data for "' + T + '" — the data routes may be busy. Check the ticker and try again in a moment.');
   }
-  cache[T] = { ts: Date.now(), data: d };
-  lsSet(CACHE_KEY, cache);
+  /* Never cache a failed/incomplete record (Justin's rule,
+   * 2026-12-26): a partial load must refetch next time, not
+   * poison the cache until earnings. */
+  var recComplete = isNum(d.price) && isNum(d.marketCap) && d.marketCap > 0 &&
+    ((d.revPath && d.revPath.length >= 3) ||
+     (d.epsForecasts && d.epsForecasts.length >= 2));
+  if (recComplete) {
+    cache[T] = { ts: Date.now(), data: d };
+    lsSet(CACHE_KEY, cache);
+  } else if (cache[T]) {
+    delete cache[T];
+    lsSet(CACHE_KEY, cache);
+  }
   stepDone('scoring');
   return d;
 }
