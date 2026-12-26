@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261224223230';
+var APP_BUILD = 'stock-research-20261226034316';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -452,9 +452,43 @@ async function fetchStock(ticker, opts) {
   if (!T) throw new Error('Enter a ticker symbol.');
   var cache = lsGet(CACHE_KEY, {});
   var hit = cache[T];
-  if (!opts.fresh && hit && (Date.now() - hit.ts) < CACHE_TTL && hit.data) {
+  if (!opts.fresh && hit && hit.data && (Date.now() - hit.ts) < CACHE_TTL) {
     hit.data.fromCache = true;
     return hit.data;
+  }
+  /* Earnings-aware fundamentals cache (Justin's ask, 2026-12-25):
+   * company data barely changes between earnings reports, so a
+   * record fetched before the next earnings date stays valid until
+   * that date (capped 45 days). Only the price-sensitive fields
+   * refresh, via one fast worker JSON. The More dropdown sections
+   * (briefing, Deep Dive) already cache server-side 30 days or
+   * until earnings. */
+  if (!opts.fresh && hit && hit.data && isNum(hit.data.price)) {
+    var earnMs = hit.data.earnNext ? Date.parse(hit.data.earnNext + 'T23:59:59') : NaN;
+    var fundValid = isNum(earnMs) && Date.now() < earnMs &&
+      (Date.now() - hit.ts) < 45 * 864e5;
+    if (fundValid) {
+      var cd = hit.data;
+      try {
+        var mj = await relayJSON('https://api.mispricedstocks.app/nq-meta?t=' + encodeURIComponent(T), 8000);
+        var idd = (mj && mj.ok && mj.data && mj.data.info) || {};
+        var pdd = idd.primaryData || {};
+        var np = parseNum(pdd.lastSalePrice);
+        if (isNum(np) && np > 0) {
+          cd.price = np; cd.nasdaqPrice = np;
+          cd.dayChangePct = parseNum(pdd.percentageChange);
+          if (isNum(cd.epsTTM) && cd.epsTTM > 0) cd.pe = np / cd.epsTTM;
+          var fwdEps = (cd.epsForecasts && cd.epsForecasts[1] && isNum(cd.epsForecasts[1].eps))
+            ? cd.epsForecasts[1].eps : (isNum(cd.epsNextY) ? cd.epsNextY : null);
+          if (isNum(fwdEps) && fwdEps > 0) { cd.forwardPE = np / fwdEps; cd.forwardPECalc = true; }
+          if (isNum(cd.high52) && np > cd.high52) cd.high52 = np;
+          cd.fetchedAt = Date.now();
+        }
+      } catch (e) {}
+      cd.fromCache = true;
+      cd.fundCached = true;
+      return cd;
+    }
   }
   var d = { ticker: T, sources: [], errors: [] };
   FIRST_ROUTE = null;
