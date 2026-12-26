@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226164259';
+var APP_BUILD = 'stock-research-20261226164852';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4171,7 +4171,11 @@ function ddAnimBody(body, open) {
   var h = body.scrollHeight;
   if (!h) { body.hidden = !open; body.style.overflow = ''; return; }
   var openDur = Math.round(Math.min(340, Math.max(150, 120 + h * 0.18)));
-  var dur = open ? openDur : Math.max(120, Math.round(openDur * 0.8));
+  /* Close copies the Robinhood list collapse Justin filmed
+   * (2026-12-26): measured frame by frame, ~230ms total with
+   * exponential deceleration -- half the distance in the first
+   * ~35ms, then a long soft settle. Not constant speed. */
+  var dur = open ? openDur : Math.max(160, Math.round(openDur * 0.85));
   var fromH = curH != null ? curH : (open ? 0 : h);
   var toH = open ? h : 0;
   var fromO = curO != null ? curO : (open ? 0 : 1);
@@ -4182,7 +4186,7 @@ function ddAnimBody(body, open) {
   body.style.overflow = 'hidden';
   var a = body.animate(
     [{ height: fromH + 'px', opacity: fromO }, { height: toH + 'px', opacity: toO }],
-    { duration: dur, easing: open ? 'cubic-bezier(0.23, 1, 0.32, 1)' : 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    { duration: dur, easing: open ? 'cubic-bezier(0.23, 1, 0.32, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)' });
   body._ddAnim = a;
   /* Hold the toggle header still on screen while the body reflows. */
   try {
