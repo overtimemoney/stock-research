@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226035256';
+var APP_BUILD = 'stock-research-20261226035714';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -12794,8 +12794,12 @@ function briefFactsText(d) {
   var swKeep = function (s) { return !/52-week high|1-yr target|analysts' 1-yr|PEG|upside from here|scorecard still rates/i.test(s); };
   if (swB.S.some(swKeep)) swParts.push('Strengths: ' + swB.S.filter(swKeep).join(' '));
   if (swB.W.some(swKeep)) swParts.push('Weaknesses: ' + swB.W.filter(swKeep).join(' '));
-  if (swB.O.some(swKeep)) swParts.push('Opportunities: ' + swB.O.filter(swKeep).join(' '));
-  if (swB.T.some(swKeep)) swParts.push('Threats: ' + swB.T.filter(swKeep).join(' '));
+  /* Opportunities/threats in the briefing are NON-FINANCIAL only
+   * (Justin's ruling, 2026-12-25): markets, products, competition,
+   * regulation -- never items derived from the numbers. The
+   * numbers-based O/T stay out of the fact sheet entirely so the
+   * model cannot weave them in. */
+  void swB.O; void swB.T;
   if (swParts.length) LS.push('SWOT from the numbers: ' + swParts.join(' '));
   var flags = flagsFor(d);
   if (flags.length) LS.push('Watch-outs: ' + flags.map(function (f) { return f.name + ' -- ' + f.why; }).join(' '));
