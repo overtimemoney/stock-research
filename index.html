@@ -873,6 +873,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
 <!-- The Supabase library is NOT loaded here anymore: app.js pulls
      it in on demand (loadSupabaseLib) so a ~110KB CDN download no
      longer blocks the app's first paint. -->
+<script src="charts.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

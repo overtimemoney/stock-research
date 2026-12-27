@@ -2,11 +2,12 @@
  * like a native app. Live data requests (cross-origin) always go to
  * the network; only same-origin shell files are cached.
  * Bump CACHE when shipping changes so clients fetch the new version. */
-var CACHE = 'stock-research-20261227031258';
+var CACHE = 'stock-research-20261227064024';
 var FILES = [
   './',
   './index.html',
   './styles.css',
+  './charts.js',
   './app.js',
   './supabase-config.js',
   './manifest.json',
