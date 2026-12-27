@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261227190144';
+var APP_BUILD = 'stock-research-20261227190315';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -648,7 +648,7 @@ async function fetchStock(ticker, opts) {
     if (seg) d.bizSegs = segShares(seg);
     var cache = lsGet(BIZ_KEY, {});
     var hit = cache[T];
-    if (hit && hit.line && hit.v === 2 && (Date.now() - hit.ts) < 7 * 864e5) { d.bizLine = hit.line; return; }
+    if (hit && hit.line && hit.v === 3 && (Date.now() - hit.ts) < 7 * 864e5) { d.bizLine = hit.line; return; }
     /* Specific cost split for the writer (Justin 2026-12-27: no
      * generic 'biggest cost is making or buying what it sells').
      * Shares of revenue from the annual statements. */
@@ -689,7 +689,7 @@ async function fetchStock(ticker, opts) {
     var data = await resp.json();
     if (resp.ok && data && data.line) {
       d.bizLine = data.line;
-      cache[T] = { line: data.line, ts: Date.now(), v: 2 };
+      cache[T] = { line: data.line, ts: Date.now(), v: 3 };
       lsSet(BIZ_KEY, cache);
     }
   } catch (e) { d.errors.push('Biz: ' + e.message); } };
