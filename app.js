@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261226211930';
+var APP_BUILD = 'stock-research-20261227031258';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -7664,7 +7664,12 @@ function qmBarsSVG(pts, fmt, big, gline, combo) {
         labTxt += '<text x="' + clampLabX(px + pw / 2, labs2[i], vfs2).toFixed(1) + '" y="' + ply.toFixed(1) + '" text-anchor="middle" font-size="' + vfs2 + '" font-weight="700" fill="#b9cff9">' + esc(labs2[i]) + '</text>';
       }
     }
-    if (p.axis) {
+    /* Axis labels thin like value labels (Justin's screenshot
+     * 2026-12-26: 10Y quarterly P/S axis was an unreadable
+     * smear). Count back from the last bar so 'Now' stays. */
+    var axisFs = big ? 15 : 12;
+    var axisStride = Math.max(1, Math.ceil((6 * axisFs * 0.64) / (bw * 0.98)));
+    if (p.axis && (pts.length - 1 - i) % axisStride === 0) {
       var nowAxis = i === nowI;
       out += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="' + (big ? 15 : 12) + '" font-weight="' + (nowAxis ? '800' : '700') + '" fill="' + (nowAxis ? 'var(--ink)' : '#8a8271') + '">' + esc(p.axis) + '</text>';
     }
