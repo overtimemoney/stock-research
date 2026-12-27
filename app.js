@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261227190315';
+var APP_BUILD = 'stock-research-20261227190411';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -1768,6 +1768,14 @@ function moatVerdict(d) {
   else gmLine += ', but fell as low as ' + fmtNum(gmMin, 0) + '%';
   lines.push(gmLine);
   if (roe !== null) lines.push('Return on equity ' + fmtNum(roe, 0) + '% over the last 12 months');
+  /* Say WHY when margins look moat-like but the verdict is no
+   * (Justin 2026-12-27, Zeta: 62% gross margin held 60%, yet
+   * 'No clear moat' -- the blocker was 5% ROE, unstated). */
+  if (label === 'No clear moat' && gmAvg >= 30 && gmMin >= 25 && roe !== null && roe < 10) {
+    lines.push('Margins look strong, but returns on equity that low mean the advantage is not proven in the numbers yet');
+  } else if (label === 'No clear moat' && gmAvg < 30) {
+    lines.push('Margins that thin leave little room for pricing power');
+  }
   var revs = (d.yearly || []).filter(function (y) { return isNum(y.rev); }).slice(-6);
   if (revs.length >= 3) {
     var up = 0;
