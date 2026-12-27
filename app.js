@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261227185019';
+var APP_BUILD = 'stock-research-20261227190144';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -648,7 +648,26 @@ async function fetchStock(ticker, opts) {
     if (seg) d.bizSegs = segShares(seg);
     var cache = lsGet(BIZ_KEY, {});
     var hit = cache[T];
-    if (hit && hit.line && (Date.now() - hit.ts) < 7 * 864e5) { d.bizLine = hit.line; return; }
+    if (hit && hit.line && hit.v === 2 && (Date.now() - hit.ts) < 7 * 864e5) { d.bizLine = hit.line; return; }
+    /* Specific cost split for the writer (Justin 2026-12-27: no
+     * generic 'biggest cost is making or buying what it sells').
+     * Shares of revenue from the annual statements. */
+    var costs = [];
+    try {
+      var qmB = await fetchQMetrics(T, 'y');
+      if (qmB && qmB.revenue) {
+        var li = qmB.revenue.length - 1;
+        while (li > 0 && !isNum(qmB.revenue[li])) li--;
+        var revB = qmB.revenue[li];
+        if (isNum(revB) && revB > 0) {
+          [['cost of revenue', qmB.costRev], ['research and development', qmB.rdExp],
+           ['selling, general and administrative', qmB.sgaExp]].forEach(function (pair) {
+            var v = pair[1] && pair[1][li];
+            if (isNum(v) && v > 0) costs.push({ name: pair[0], pct: Math.round(v / revB * 100) });
+          });
+        }
+      }
+    } catch (e) {}
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
     var resp = await fetch(BIZ_URL, {
@@ -661,7 +680,8 @@ async function fetchStock(ticker, opts) {
         about: d.about || '',
         gm: isNum(d.grossMargin) ? d.grossMargin : null,
         pm: isNum(d.profitMargin) ? d.profitMargin : null,
-        segments: (d.bizSegs || []).map(function (sg) { return { name: sg.name, pct: sg.pct }; })
+        segments: (d.bizSegs || []).map(function (sg) { return { name: sg.name, pct: sg.pct }; }),
+        costs: costs
       }),
       signal: ctrl ? ctrl.signal : undefined
     });
@@ -669,7 +689,7 @@ async function fetchStock(ticker, opts) {
     var data = await resp.json();
     if (resp.ok && data && data.line) {
       d.bizLine = data.line;
-      cache[T] = { line: data.line, ts: Date.now() };
+      cache[T] = { line: data.line, ts: Date.now(), v: 2 };
       lsSet(BIZ_KEY, cache);
     }
   } catch (e) { d.errors.push('Biz: ' + e.message); } };
