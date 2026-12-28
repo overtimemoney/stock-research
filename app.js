@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261227190411';
+var APP_BUILD = 'stock-research-20261228193208';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -5035,7 +5035,7 @@ function projStripFill(id, ticker) {
  * Mirrored in the Worker's scan finalize. */
 function capScoreForCagr(score, cagr) {
   if (!isNum(score) || !isNum(cagr) || cagr >= 10) return score;
-  return Math.min(score, Math.round(Math.max(40, 40 + 2 * cagr)));
+  return Math.min(score, Math.round(Math.max(0, 40 + 2 * cagr)));
 }
 function overallScore(d, cagr) {
   var s = scoreStock(d, STD_W);
