@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261228193208';
+var APP_BUILD = 'stock-research-20261229040826';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6475,8 +6475,18 @@ function onPjPathEdit(e) {
     }
     var prev = j === 0 ? base : (pjPath[j - 1] ? pjPath[j - 1].eps : null);
     if (isNum(gv) && isNum(prev) && pjPath[j]) {
+      /* Cascade (Justin 2026-12-28): editing one year's growth
+       * used to leave later EPS fixed, so the next year's growth
+       * silently offset. Keep later growth rates, move later
+       * EPS with the edit. */
+      var keepG = pjGrowths(base, pjPath);
       pjPath[j].eps = +(prev + Math.abs(prev) * (gv / 100)).toFixed(4);
       pjPath[j].extrapolated = false;
+      for (var k = j + 1; k < pjPath.length; k++) {
+        var pk = pjPath[k - 1].eps, gk = keepG[k];
+        if (!isNum(pk) || !isNum(gk)) break;
+        pjPath[k].eps = +(pk + Math.abs(pk) * (gk / 100)).toFixed(4);
+      }
       renderPjPath();
     }
   }
