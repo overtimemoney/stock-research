@@ -1811,3 +1811,4 @@ a.set-row { text-decoration: none; }
 .dca-bt strong{font-size:19px}
 .dca-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .dca-ladder-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.btn-mini.on{background:var(--gold);color:#000;border-color:var(--gold)}

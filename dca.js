@@ -64,7 +64,7 @@ function dcaBacktest(rows, base) {
     zAvg: shZ ? inZ / shZ : 0, pAvg: shP ? inP / shP : 0 };
 }
 function dcaChart(rows) {
-  var view = rows.slice(-120), W = 340, H = 150, pad = 4;
+  var view = rows.slice(-(dcaState.range || 120)), W = 340, H = 150, pad = 4;
   var hi = Math.max.apply(null, view.map(function (r) { return r.h || r.c; }));
   var lo = Math.min.apply(null, view.map(function (r) { return r.l || r.c; }));
   var bw = (W - pad * 2) / view.length;
@@ -167,7 +167,11 @@ async function dcaRender() {
     (amt > 0 ? '<div style="margin-top:6px;font-size:17px"><strong>' + dcaMoney(amt) + '</strong> ' +
       '<span class="fineprint">' + cur.zone.mult + ' × ' + dcaMoney(base) + ' usual</span></div>'
       : '<div style="margin-top:6px" class="fineprint">Pause buying and review. Not a buy multiple.</div>') +
-    '</div>' + touch + dcaChart(rows) +
+    '</div>' + touch +
+    '<div class="dca-chips" id="dca-range">' + [[12,'1Y'],[36,'3Y'],[60,'5Y'],[120,'10Y'],[100000,'All']].map(function (r) {
+      return '<button type="button" class="btn-mini' + ((dcaState.range || 120) === r[0] ? ' on' : '') +
+        '" data-dca-range="' + r[0] + '">' + r[1] + '</button>';
+    }).join('') + '</div><div id="dca-chart">' + dcaChart(rows) + '</div>' +
     '<div class="dca-legend">' + DCA_ZONES.map(function (z) {
       return '<span><i style="background:' + z.color + '"></i>' + (z.mult ? z.mult + 'X' : z.name) + '</span>';
     }).join('') + '</div>' +
@@ -221,4 +225,14 @@ function dcaInit() {
   }
   dcaRender();
 }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-dca-range]');
+  if (!b || !dcaState.rows) return;
+  dcaState.range = parseInt(b.getAttribute('data-dca-range'), 10);
+  document.querySelectorAll('[data-dca-range]').forEach(function (x) {
+    x.classList.toggle('on', x === b);
+  });
+  var c = document.getElementById('dca-chart');
+  if (c) c.innerHTML = dcaChart(dcaState.rows);
+});
 document.addEventListener('DOMContentLoaded', dcaInit);
