@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230212945';
+var APP_BUILD = 'stock-research-20261230213603';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3298,8 +3298,8 @@ function riskScore(d, w) {
   }
   if (isNum(concPct) && concPct >= 30) {
     conc.top = { name: concKind, pct: concPct };
-    conc.severity = concPct >= 70 ? 1 : concPct >= 60 ? 0.75
-      : concPct >= 50 ? 0.5 : concPct >= 40 ? 0.25 : 0.125;
+    conc.severity = concPct >= 70 ? 1.25 : concPct >= 60 ? 1
+      : concPct >= 50 ? 0.75 : concPct >= 40 ? 0.5 : 0.25;
   }
   var score = afterCliff;
   if (afterCliff != null && conc.severity > 0) score = Math.min(100, afterCliff + Math.round((100 - afterCliff) * conc.severity * 0.4));
