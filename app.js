@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230210740';
+var APP_BUILD = 'stock-research-20261230211209';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4028,7 +4028,13 @@ function bindPriceChart(d) {
         }
       }
     } else if (mode === 'scroll' && pointers.size === 1) {
-      if (downInfo && downInfo.scroller) downInfo.scroller.scrollTop -= (e.clientY - downInfo.lastY);
+      if (downInfo && downInfo.scroller) {
+        var dyS = e.clientY - downInfo.lastY;
+        downInfo.scroller.scrollTop -= dyS;
+        var nowS = performance.now();
+        if (downInfo.lastT) downInfo.vel = dyS / Math.max(1, nowS - downInfo.lastT);
+        downInfo.lastT = nowS;
+      }
       if (downInfo) downInfo.lastY = e.clientY;
       e.preventDefault();
     } else if (mode === 'scrub' && pointers.size === 1) {
@@ -4047,6 +4053,19 @@ function bindPriceChart(d) {
   });
   function endPtr(e) {
     var wasPinch = mode === 'pinch';
+    /* Momentum (Justin 2026-12-30): manual scroll felt slow and
+     * short next to native. On release, keep gliding with the
+     * finger's velocity, decaying like iOS. */
+    if (mode === 'scroll' && downInfo && downInfo.scroller && Math.abs(downInfo.vel || 0) > 0.05) {
+      var scEl = downInfo.scroller, vel = downInfo.vel * 16;
+      var glide = function () {
+        vel *= 0.95;
+        if (Math.abs(vel) < 0.5) return;
+        scEl.scrollTop -= vel;
+        requestAnimationFrame(glide);
+      };
+      requestAnimationFrame(glide);
+    }
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     pointers.delete(e.pointerId);
     if (e.type === 'pointercancel') {
