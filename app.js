@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230211514';
+var APP_BUILD = 'stock-research-20261230211744';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -648,7 +648,7 @@ async function fetchStock(ticker, opts) {
     if (seg) d.bizSegs = segShares(seg);
     try {
       var cc = await relayJSON('https://api.mispricedstocks.app/cust-conc?t=' + encodeURIComponent(T), 20000);
-      if (cc && cc.ok && isNum(cc.pct)) d.custConc = cc;
+      if (cc && cc.ok && (isNum(cc.pct) || isNum(cc.govCredit))) d.custConc = cc;
     } catch (e) {}
     var cache = lsGet(BIZ_KEY, {});
     var hit = cache[T];
@@ -3285,10 +3285,21 @@ function riskScore(d, w) {
   // over half of revenue is a single point of failure. Severity
   // scales with how far past 50% that customer sits.
   var conc = { severity: 0, top: null };
-  if (d.custConc && isNum(d.custConc.pct) && d.custConc.pct >= 40) {
-    conc.top = { name: 'one customer', pct: d.custConc.pct };
-    conc.severity = d.custConc.pct >= 70 ? 1 : d.custConc.pct >= 60 ? 0.75
-      : d.custConc.pct >= 50 ? 0.5 : 0.25;
+  var concPct = d.custConc && isNum(d.custConc.pct) ? d.custConc.pct : null;
+  var concKind = 'one customer';
+  if (d.custConc && isNum(d.custConc.govCredit) && d.custConc.govCredit > 0) {
+    var revC = null;
+    var yrsC = (d.yearly || []).filter(function (y) { return isNum(y.rev) && y.rev > 0; });
+    if (yrsC.length) revC = yrsC[yrsC.length - 1].rev * 1e6;
+    if (isNum(revC) && revC > 0) {
+      var govPct = d.custConc.govCredit / revC * 100;
+      if (govPct > (concPct || 0)) { concPct = govPct; concKind = 'government credits'; }
+    }
+  }
+  if (isNum(concPct) && concPct >= 40) {
+    conc.top = { name: concKind, pct: concPct };
+    conc.severity = concPct >= 70 ? 1 : concPct >= 60 ? 0.75
+      : concPct >= 50 ? 0.5 : 0.25;
   }
   var score = afterCliff;
   if (afterCliff != null && conc.severity > 0) score = Math.min(100, afterCliff + Math.round(conc.severity * 20));
@@ -5334,7 +5345,7 @@ function renderScorecard(d) {
     }
     if (rk.conc && rk.concAdj > 0) {
       var concMath = 'Safety lost = band \u2212' + rk.concAdj + ' pts \u2192 final safety ' + sf + '.';
-      html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from one customer', note: 'One customer is a huge share of revenue', max: 0 }, null, -rk.concAdj, concMath,
+      html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from ' + rk.conc.top.name, note: 'One source is a huge share of revenue', max: 0 }, null, -rk.concAdj, concMath,
         'When one customer is more than half of revenue, losing them, or even a cut in their orders, hits the whole company at once. That customer also holds the pricing power in every negotiation.<br><br>This stock: one customer is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest 10-K major-customer disclosure).');
     }
     html += '</table>';
