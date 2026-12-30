@@ -1799,3 +1799,14 @@ a.set-row { text-decoration: none; }
   #score-result .card.sc-settle .score-bar > div,
   #sc-brief-zone > *, #ai-swot-zone > *, [data-stocknews="sc"] > *, [data-similar] > * { animation: none; }
 }
+
+/* DCA zones module (2026-12-30) */
+.dca-verdicts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dca-verdict{border:1.5px solid;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.dca-zone{border-radius:14px;padding:12px;margin:8px 0}
+.dca-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:4px}
+.dca-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.dca-bt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dca-bt>div{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.dca-bt strong{font-size:19px}
+.dca-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}

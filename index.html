@@ -476,7 +476,30 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
   <section id="tab-market" class="tab">
     <h2 class="tab-title">Mar<span class="gold-text">ket</span></h2>
     <p class="mkt-sub">The big gauges behind the market.</p>
-    <div id="mkt-list"><div class="skl-wrap" aria-hidden="true"><div class="skl skl-mktname"></div><div class="skl skl-mktval"></div><div class="skl skl-mktchart"></div><div class="skl skl-mktname"></div><div class="skl skl-mktval"></div><div class="skl skl-mktchart"></div></div></div>
+    <div class="scan-pager" id="mkt-pager">
+      <div class="scan-page"><div id="mkt-list"><div class="skl-wrap" aria-hidden="true"><div class="skl skl-mktname"></div><div class="skl skl-mktval"></div><div class="skl skl-mktchart"></div><div class="skl skl-mktname"></div><div class="skl skl-mktval"></div><div class="skl skl-mktchart"></div></div></div></div>
+      <div class="scan-page">
+        <p class="mkt-sub">How much of your usual monthly buy this month supports.</p>
+        <div class="card">
+          <label>Ticker<input id="dca-ticker" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. NVDA"></label>
+          <label>Your usual monthly buy $<input id="dca-base" type="number" step="any" min="1"></label>
+          <button type="button" id="dca-go" class="btn-gold">Check zone</button>
+          <div class="dca-chips">
+            <button type="button" class="btn-mini" data-dca-chip="SPY">SPY</button>
+            <button type="button" class="btn-mini" data-dca-chip="QQQ">QQQ</button>
+            <button type="button" class="btn-mini" data-dca-chip="NVDA">NVDA</button>
+            <button type="button" class="btn-mini" data-dca-chip="MSFT">MSFT</button>
+            <button type="button" class="btn-mini" data-dca-chip="AMZN">AMZN</button>
+            <button type="button" class="btn-mini" data-dca-chip="GOOGL">GOOGL</button>
+          </div>
+        </div>
+        <div id="dca-box"></div>
+      </div>
+    </div>
+    <div class="scan-dots" id="mkt-dots">
+      <button type="button" class="scan-dot on" data-mkt-dot="0" aria-label="Market gauges"></button>
+      <button type="button" class="scan-dot" data-mkt-dot="1" aria-label="DCA zones"></button>
+    </div>
   </section>
   <section id="tab-journal" class="tab">
     <button id="jr-back" class="back-chip" type="button">← Back</button>
@@ -869,6 +892,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
      it in on demand (loadSupabaseLib) so a ~110KB CDN download no
      longer blocks the app's first paint. -->
 <script src="charts.js"></script>
+<script src="dca.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
