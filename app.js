@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230173904';
+var APP_BUILD = 'stock-research-20261230175100';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4160,11 +4160,16 @@ var FACTOR_INFO = {
 /* Factor rows (Justin 2026-12-30): no small explainer text under
  * each factor. Tap a row for a full-screen card: the stock's value
  * big, explanation and points math underneath. */
+var FACTOR_CHART = {
+  'Forward P/E': 'peHist', 'Profit margin': 'netMargin', 'Gross margin': 'grossMargin',
+  'Future EPS growth': 'eps', 'EPS trend, next yr': 'eps', 'Debt / Equity': 'bsDebt'
+};
 function factorRowHtml(f, ik, pts, math, detailHtml) {
   var payload = encodeURIComponent(JSON.stringify({
     name: f.name, display: f.display, note: f.note || '',
     info: detailHtml || (ik && INFO_TEXT[ik] ? INFO_TEXT[ik] : ''),
-    math: math || '', pts: pts, max: f.max
+    math: math || '', pts: pts, max: f.max,
+    chart: FACTOR_CHART[f.name] || null, ticker: ovTicker || null
   }));
   var ptsHtml = f.max === 0 && pts >= 0 ? '<strong>off</strong>'
     : '<strong>' + fmtPts(pts) + '</strong>' + (f.max ? ' / ' + fmtPts(f.max) : '');
@@ -4184,11 +4189,24 @@ function openFactorCard(p) {
     (p.max ? '<div class="fineprint">' + fmtPts(p.pts) + ' of ' + fmtPts(p.max) + ' points</div>' : '') +
     (p.note ? '<p class="factor-card-note">' + esc(p.note) + '</p>' : '') +
     (p.info ? '<div class="factor-card-info">' + p.info + '</div>' : '') +
-    (p.math ? '<div class="math-box">' + esc(p.math) + '</div>' : '');
+    (p.math ? '<div class="math-box">' + esc(p.math) + '</div>' : '') +
+    (p.chart && p.ticker ? '<button type="button" class="btn-gold factor-chart-btn">View in Charts</button>' : '');
   document.body.appendChild(el);
   requestAnimationFrame(function () { el.classList.add('on'); });
   function close() { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 220); }
   el.querySelector('.factor-card-x').addEventListener('click', close);
+  var cb = el.querySelector('.factor-chart-btn');
+  if (cb) cb.addEventListener('click', function () {
+    close();
+    navPush();
+    if (typeof closeOverview === 'function') closeOverview();
+    switchTab('tools');
+    setTool('charts');
+    qmMetric = p.chart;
+    qmMode = 'detail';
+    $('qm-ticker').value = p.ticker;
+    loadQm();
+  });
   el.addEventListener('click', function (e) { if (e.target === el) close(); });
 }
 document.addEventListener('click', function (e) {

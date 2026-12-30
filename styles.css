@@ -1822,3 +1822,4 @@ a.set-row { text-decoration: none; }
 .factor-card-val{font-size:52px;font-weight:800;margin:6px 0}
 .factor-card-note{font-size:17px;line-height:1.5}
 .factor-card-info{font-size:16px;line-height:1.6;color:var(--muted);margin:14px 0}
+.factor-chart-btn{margin-top:18px;width:100%}
