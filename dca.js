@@ -52,16 +52,32 @@ function dcaZoneAt(rows, i, lookback) {
 }
 function dcaBacktest(rows, base) {
   var start = Math.max(60, rows.length - 240);
-  var shZ = 0, shP = 0, inZ = 0, inP = 0;
+  var shZ = 0, shP = 0, inZ = 0, inP = 0, zFlows = [], pFlows = [];
   for (var i = start; i < rows.length; i++) {
     var z = dcaZoneAt(rows, i, 60).zone;
     var amt = z.mult * base;
     if (amt > 0) { shZ += amt / rows[i].c; inZ += amt; }
+    zFlows.push(amt); pFlows.push(base);
     shP += base / rows[i].c; inP += base;
   }
   var last = rows[rows.length - 1].c;
+  function irr(flows, endVal) {
+    var lo = -0.9, hi = 5;
+    function npv(r) {
+      var s = endVal / Math.pow(1 + r, flows.length / 12);
+      for (var i = 0; i < flows.length; i++) s -= flows[i] / Math.pow(1 + r, i / 12);
+      return s;
+    }
+    if (npv(lo) < 0 || npv(hi) > 0) return null;
+    for (var it = 0; it < 80; it++) {
+      var mid = (lo + hi) / 2;
+      if (npv(mid) > 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2 * 100;
+  }
   return { months: rows.length - start, zVal: shZ * last, zIn: inZ, pVal: shP * last, pIn: inP,
-    zAvg: shZ ? inZ / shZ : 0, pAvg: shP ? inP / shP : 0 };
+    zAvg: shZ ? inZ / shZ : 0, pAvg: shP ? inP / shP : 0,
+    zIrr: irr(zFlows, shZ * last), pIrr: irr(pFlows, shP * last) };
 }
 function dcaChart(rows) {
   var view = rows.slice(-(dcaState.range || 120)), W = 340, H = 150, pad = 4;
@@ -177,7 +193,7 @@ async function dcaRender() {
     }).join('') + '</div>' +
     dcaExtras(rows, cur, base) +
     '<h3 style="margin:14px 0 6px">Backtest: timed buys vs plain monthly</h3>' +
-    '<p class="fineprint">Last ' + bt.months + ' months, ' + dcaMoney(base) + '/mo baseline. Zone months buy the multiple, trim months pause. Hypothetical, no fees or taxes. Past results do not predict future returns.</p>' +
+    '<p class="fineprint">Last ' + bt.months + ' months, ' + dcaMoney(base) + '/mo baseline. Zone months buy the multiple, trim months pause. Time-adjusted return is the yearly rate your actual dollars earned, counting when each buy went in. Hypothetical, no fees or taxes. Past results do not predict future returns.</p>' +
     '<div class="dca-bt"><div><span class="fineprint">Zone-timed</span><strong>' + dcaMoney(bt.zVal) + '</strong>' +
     '<span class="fineprint">put in ' + dcaMoney(bt.zIn) + ' · avg cost $' + fmtNum(bt.zAvg, 2) + '</span></div>' +
     '<div><span class="fineprint">Plain monthly</span><strong>' + dcaMoney(bt.pVal) + '</strong>' +
