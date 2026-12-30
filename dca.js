@@ -195,9 +195,11 @@ async function dcaRender() {
     '<h3 style="margin:14px 0 6px">Backtest: timed buys vs plain monthly</h3>' +
     '<p class="fineprint">Last ' + bt.months + ' months, ' + dcaMoney(base) + '/mo baseline. Zone months buy the multiple, trim months pause. Time-adjusted return is the yearly rate your actual dollars earned, counting when each buy went in. Hypothetical, no fees or taxes. Past results do not predict future returns.</p>' +
     '<div class="dca-bt"><div><span class="fineprint">Zone-timed</span><strong>' + dcaMoney(bt.zVal) + '</strong>' +
-    '<span class="fineprint">put in ' + dcaMoney(bt.zIn) + ' · avg cost $' + fmtNum(bt.zAvg, 2) + '</span></div>' +
+    '<span class="fineprint">put in ' + dcaMoney(bt.zIn) + ' · avg cost $' + fmtNum(bt.zAvg, 2) + '</span>' +
+    (isNum(bt.zIrr) ? '<span class="fineprint gold-text">' + fmtNum(bt.zIrr, 1) + '%/yr time-adjusted</span>' : '') + '</div>' +
     '<div><span class="fineprint">Plain monthly</span><strong>' + dcaMoney(bt.pVal) + '</strong>' +
-    '<span class="fineprint">put in ' + dcaMoney(bt.pIn) + ' · avg cost $' + fmtNum(bt.pAvg, 2) + '</span></div></div>' +
+    '<span class="fineprint">put in ' + dcaMoney(bt.pIn) + ' · avg cost $' + fmtNum(bt.pAvg, 2) + '</span>' +
+    (isNum(bt.pIrr) ? '<span class="fineprint gold-text">' + fmtNum(bt.pIrr, 1) + '%/yr time-adjusted</span>' : '') + '</div></div>' +
     '<p class="fineprint" style="margin-top:10px">Zones read how far price sits below its trailing high. Decision support, not automated trading. Educational only, not financial advice. You make every decision.</p>' +
     '</div>';
 }
