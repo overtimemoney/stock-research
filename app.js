@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230204556';
+var APP_BUILD = 'stock-research-20261230204835';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3285,9 +3285,10 @@ function riskScore(d, w) {
   // over half of revenue is a single point of failure. Severity
   // scales with how far past 50% that customer sits.
   var conc = { severity: 0, top: null };
-  if (d.custConc && isNum(d.custConc.pct) && d.custConc.pct > 50) {
+  if (d.custConc && isNum(d.custConc.pct) && d.custConc.pct >= 40) {
     conc.top = { name: 'one customer', pct: d.custConc.pct };
-    conc.severity = Math.min(0.8, (d.custConc.pct - 50) / 50);
+    conc.severity = d.custConc.pct >= 70 ? 0.85 : d.custConc.pct >= 60 ? 0.65
+      : d.custConc.pct >= 50 ? 0.45 : 0.25;
   }
   var score = afterCliff;
   if (afterCliff != null && conc.severity > 0) score = Math.round(afterCliff + (100 - afterCliff) * conc.severity * 0.6);
@@ -5314,7 +5315,7 @@ function renderScorecard(d) {
     }
     if (rk.conc && rk.concAdj > 0) {
       var concMath = 'Safety lost = (100 \u2212 ' + (rk.base + rk.cycAdj + rk.cliffAdj) + ') \u00d7 severity ' + fmtNum(rk.conc.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.concAdj + ' \u2192 final safety ' + sf + '.';
-      html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from one customer', note: 'More than half of revenue from one customer', max: 0 }, null, -rk.concAdj, concMath,
+      html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from one customer', note: 'One customer is a huge share of revenue', max: 0 }, null, -rk.concAdj, concMath,
         'When one customer is more than half of revenue, losing them, or even a cut in their orders, hits the whole company at once. That customer also holds the pricing power in every negotiation.<br><br>This stock: one customer is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest 10-K major-customer disclosure).');
     }
     html += '</table>';
