@@ -1810,3 +1810,4 @@ a.set-row { text-decoration: none; }
 .dca-bt>div{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px}
 .dca-bt strong{font-size:19px}
 .dca-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dca-ladder-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}

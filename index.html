@@ -483,6 +483,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.c
         <div class="card">
           <label>Ticker<input id="dca-ticker" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. NVDA"></label>
           <label>Your usual monthly buy $<input id="dca-base" type="number" step="any" min="1"></label>
+          <label>Sensitivity<select id="dca-sens"><option value="conservative">Conservative</option><option value="standard" selected>Standard</option><option value="aggressive">Aggressive</option></select></label>
           <button type="button" id="dca-go" class="btn-gold">Check zone</button>
           <div class="dca-chips">
             <button type="button" class="btn-mini" data-dca-chip="SPY">SPY</button>

@@ -15,15 +15,17 @@ var DCA_ZONES = [
   { key: 'lt', mult: 0, name: 'Light Trim', color: '#f97316' },
   { key: 'st', mult: 0, name: 'Strong Trim', color: '#ef4444' }
 ];
+var DCA_SENS = { conservative: 8, standard: 0, aggressive: -8 };
 function dcaZoneFor(ddPct, extPct) {
-  if (ddPct >= 50) return DCA_ZONES[0];
-  if (ddPct >= 35) return DCA_ZONES[1];
-  if (ddPct >= 20) return DCA_ZONES[2];
+  var s = DCA_SENS[dcaState.sens] || 0;
+  if (ddPct >= 50 + s) return DCA_ZONES[0];
+  if (ddPct >= 35 + s) return DCA_ZONES[1];
+  if (ddPct >= 20 + s) return DCA_ZONES[2];
   if (ddPct <= 2 && extPct >= 25) return DCA_ZONES[5];
   if (ddPct <= 5 && extPct >= 15) return DCA_ZONES[4];
   return DCA_ZONES[3];
 }
-var dcaState = { ticker: 'SPY', base: 500, rows: null, name: '' };
+var dcaState = { ticker: 'SPY', base: 500, rows: null, name: '', sens: 'standard' };
 async function dcaFetch(T) {
   var j = await relayJSON('https://query1.finance.yahoo.com/v8/finance/chart/' +
     encodeURIComponent(T) + '?range=max&interval=1mo');
@@ -80,6 +82,42 @@ function dcaChart(rows) {
   }).join('');
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block">' + bars + '</svg>';
 }
+
+function dcaExtras(rows, cur, base) {
+  var last = rows[rows.length - 1];
+  var badges = [];
+  var seenDeep = false;
+  for (var i = Math.max(0, rows.length - 25); i < rows.length - 1; i++) {
+    if (dcaZoneAt(rows, i, 60).zone.mult >= 3) seenDeep = true;
+  }
+  if (cur.zone.mult >= 3 && !seenDeep) badges.push('Rare Dip');
+  var avg10 = 0; for (var m = rows.length - 10; m < rows.length; m++) avg10 += rows[m].c;
+  avg10 /= 10;
+  if (last.c < avg10 && last.c < rows[rows.length - 2].c) badges.push('Still falling');
+  if (last.c > avg10 && cur.zone.mult >= 2) badges.push('Turning up');
+  var ladder = [[4, 50], [3, 35], [2, 20]].map(function (z) {
+    var px = cur.hi * (1 - (z[1] + (DCA_SENS[dcaState.sens] || 0)) / 100);
+    return '<div class="dca-ladder-row"><span style="color:' + DCA_ZONES[4 - z[0]].color + ';font-weight:800">' +
+      z[0] + 'X</span><span>at or below $' + fmtNum(px, 2) + '</span><span class="fineprint">' +
+      dcaMoney(z[0] * base) + '/mo</span></div>';
+  }).join('');
+  var opp = '';
+  for (var k = rows.length - 2; k >= 0; k--) {
+    var zk = dcaZoneAt(rows, k, 60).zone;
+    if ((cur.zone.mult >= 2 && zk.mult === 0) || (cur.zone.mult <= 1 && zk.mult >= 3)) {
+      var d = new Date(rows[k].t);
+      opp = '<p class="fineprint">Last opposite signal: ' + zk.name + ' at $' + fmtNum(rows[k].c, 2) +
+        ' (' + d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) + '), ' +
+        (last.c >= rows[k].c ? '+' : '') + fmtNum((last.c / rows[k].c - 1) * 100, 1) + '% since.</p>';
+      break;
+    }
+  }
+  return (badges.length ? '<div class="dca-verdicts">' + badges.map(function (b) {
+      return '<span class="dca-verdict" style="border-color:var(--gold);color:var(--gold)">' + b + ' \u2713</span>';
+    }).join('') + '</div>' : '') + opp +
+    '<h3 style="margin:14px 0 6px">Zone ladder</h3>' + ladder +
+    '<p class="fineprint">Sensitivity: ' + dcaState.sens + '. Badges add context, they never change the verdict.</p>';
+}
 function dcaMoney(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
 async function dcaRender() {
   var box = document.getElementById('dca-box');
@@ -133,6 +171,7 @@ async function dcaRender() {
     '<div class="dca-legend">' + DCA_ZONES.map(function (z) {
       return '<span><i style="background:' + z.color + '"></i>' + (z.mult ? z.mult + 'X' : z.name) + '</span>';
     }).join('') + '</div>' +
+    dcaExtras(rows, cur, base) +
     '<h3 style="margin:14px 0 6px">Backtest: timed buys vs plain monthly</h3>' +
     '<p class="fineprint">Last ' + bt.months + ' months, ' + dcaMoney(base) + '/mo baseline. Zone months buy the multiple, trim months pause. Hypothetical, no fees or taxes. Past results do not predict future returns.</p>' +
     '<div class="dca-bt"><div><span class="fineprint">Zone-timed</span><strong>' + dcaMoney(bt.zVal) + '</strong>' +
@@ -157,6 +196,8 @@ function dcaInit() {
     var b = parseFloat(bIn.value);
     if (t) dcaState.ticker = t;
     if (isNum(b) && b > 0) dcaState.base = b;
+    var sensEl = document.getElementById('dca-sens');
+    if (sensEl) dcaState.sens = sensEl.value;
     try { localStorage.setItem('dcaPrefs', JSON.stringify({ ticker: dcaState.ticker, base: dcaState.base })); } catch (e) {}
     dcaRender();
   }
