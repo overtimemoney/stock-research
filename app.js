@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230175100';
+var APP_BUILD = 'stock-research-20261230203737';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3275,11 +3275,22 @@ function riskScore(d, w) {
   // cliff visible in the forecast instead of in history -- it
   // stacks on whatever the cyclical overlay left.
   var cliff = fwdCliff(d);
-  var score = afterCyc;
-  if (afterCyc != null && cliff.severity > 0) score = Math.round(afterCyc + (100 - afterCyc) * cliff.severity * 0.6);
+  var afterCliff = afterCyc;
+  if (afterCyc != null && cliff.severity > 0) afterCliff = Math.round(afterCyc + (100 - afterCyc) * cliff.severity * 0.6);
+  // Revenue concentration overlay (Justin 2026-12-30): one segment
+  // over half of revenue is a single point of failure. Severity
+  // scales with how far past 50% the top segment sits.
+  var conc = { severity: 0, top: null };
+  var segs = (d.bizSegs || []).filter(function (s) { return s.name !== 'Everything else' && isNum(s.pct); });
+  if (segs.length >= 2 && segs[0].pct > 50) {
+    conc.top = segs[0];
+    conc.severity = Math.min(0.8, (segs[0].pct - 50) / 50);
+  }
+  var score = afterCliff;
+  if (afterCliff != null && conc.severity > 0) score = Math.round(afterCliff + (100 - afterCliff) * conc.severity * 0.6);
   var verdict = null;
   if (score != null) verdict = score <= 25 ? 'Low risk' : score <= 45 ? 'Moderate risk' : score <= 65 ? 'Elevated risk' : 'High risk';
-  return { factors: factors, got: got, maxAvailable: maxAvailable, base: base, score: score, verdict: verdict, cyc: cyc, cycAdj: base != null ? afterCyc - base : null, cliff: cliff, cliffAdj: afterCyc != null ? score - afterCyc : null };
+  return { factors: factors, got: got, maxAvailable: maxAvailable, base: base, score: score, verdict: verdict, cyc: cyc, cycAdj: base != null ? afterCyc - base : null, cliff: cliff, cliffAdj: afterCyc != null ? afterCliff - afterCyc : null, conc: conc, concAdj: afterCliff != null ? score - afterCliff : null };
 }
 
 /* Display flip (Justin's call, 2026-11-20): everywhere a person
@@ -5258,9 +5269,11 @@ function renderScorecard(d) {
       var rkStd = riskScore(d, STD_W);
       if (rkStd.score != null && rkStd.score !== rk.score) html += '<p class="fineprint">Your scoring weights \u00b7 with the standard weights the safety score is ' + (100 - rkStd.score) + '.</p>';
     }
+    if (rk.conc && rk.conc.severity > 0) var concMathLine = ' Concentration overlay: ' + (100 - rk.base - rk.cycAdj - rk.cliffAdj) + ' \u2212 (100 \u2212 ' + (rk.base + rk.cycAdj + rk.cliffAdj) + ') \u00d7 ' + fmtNum(rk.conc.severity, 2) + ' \u00d7 0.6 = ' + sf + '.';
     var rkMath = 'Base safety = 100 \u2212 base risk ' + rk.base + ' (from ' + rk.got + ' risk pts \u00f7 ' + rk.maxAvailable + ' pts available \u00d7 100) = ' + (100 - rk.base) + '.';
     if (rk.cyc && rk.cyc.severity > 0) rkMath += ' Cyclical overlay: ' + (100 - rk.base) + ' \u2212 (100 \u2212 ' + rk.base + ') \u00d7 ' + fmtNum(rk.cyc.severity, 2) + ' \u00d7 0.6 = ' + (100 - rk.base - rk.cycAdj) + '.';
     if (rk.cliff && rk.cliff.severity > 0) rkMath += ' Cliff overlay: ' + (100 - rk.base - rk.cycAdj) + ' \u2212 (100 \u2212 ' + (rk.base + rk.cycAdj) + ') \u00d7 ' + fmtNum(rk.cliff.severity, 2) + ' \u00d7 0.6 = ' + sf + '.';
+    if (typeof concMathLine !== 'undefined') rkMath += concMathLine;
     html += '<div class="math-box banner-math" id="math-rscore" hidden>' + esc(rkMath) + '</div>';
     html += '<table class="factors"><tr><th>Safety factor</th><th>Value</th><th class="num">Safety pts</th></tr>';
     rk.factors.forEach(function (f, fi) {
@@ -5268,7 +5281,7 @@ function renderScorecard(d) {
       html += factorRowHtml(f, ik, f.max - f.pts, f.sMath || f.math);
     });
     var cycSig = rk.cyc ? [rk.cyc.signals.margin, rk.cyc.signals.epsDD, rk.cyc.signals.epsGrowth, rk.cyc.signals.revSurge].filter(isNum) : [];
-    if (rk.cyc && cycSig.length) {
+    if (rk.cyc && cycSig.length && rk.cycAdj > 0) {
       var cd = rk.cyc.detail, cParts = [];
       if (isNum(rk.cyc.signals.margin)) cParts.push('Margin ' + fmtNum(cd.marginRatio, 1) + '\u00d7 its long-run average');
       if (isNum(rk.cyc.signals.epsDD)) cParts.push('worst EPS drawdown \u2212' + fmtNum(cd.ddPct, 0) + '% (' + cd.downYears + ' down yrs)');
@@ -5288,7 +5301,7 @@ function renderScorecard(d) {
       if (cParts.length) cycMath = 'Severity ' + fmtNum(rk.cyc.severity, 2) + ': ' + cParts.join(' \u00b7 ') + '. ' + cycMath;
       html += factorRowHtml({ name: 'Cyclical earnings risk', display: 'Severity ' + fmtNum(rk.cyc.severity, 2), note: cNote, max: 0 }, null, -rk.cycAdj, cycMath, cDetail);
     }
-    if (rk.cliff && rk.cliff.known) {
+    if (rk.cliff && rk.cliff.known && rk.cliffAdj > 0) {
       var fNote = rk.cliff.severity > 0 ? 'Earnings peak inside the forecast, then fall' : 'No fall after the forecast peak';
       if (rk.cliff.stamped) fNote = 'From the stored scan check';
       var fDetail = INFO_TEXT.cliffsev;
@@ -5296,9 +5309,19 @@ function renderScorecard(d) {
       var cliffMath = 'Safety lost = (100 \u2212 ' + (rk.base + rk.cycAdj) + ') \u00d7 severity ' + fmtNum(rk.cliff.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.cliffAdj + ' \u2192 final safety ' + sf + '.';
       html += factorRowHtml({ name: 'Earnings cliff ahead', display: 'Severity ' + fmtNum(rk.cliff.severity, 2), note: fNote, max: 0 }, null, -rk.cliffAdj, cliffMath, fDetail);
     }
+    if (rk.conc && rk.concAdj > 0) {
+      var concMath = 'Safety lost = (100 \u2212 ' + (rk.base + rk.cycAdj + rk.cliffAdj) + ') \u00d7 severity ' + fmtNum(rk.conc.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.concAdj + ' \u2192 final safety ' + sf + '.';
+      html += factorRowHtml({ name: 'Revenue concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from ' + rk.conc.top.name, note: 'More than half of revenue from one source', max: 0 }, null, -rk.concAdj, concMath,
+        'When one line of business is more than half of revenue, the whole company rides on it. A lost customer, a price war, or a technology shift in that one segment hits everything at once, with nothing else big enough to cushion it.<br><br>This stock: ' + esc(rk.conc.top.name) + ' is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest fiscal year, company filings).');
+    }
     html += '</table>';
-    if ((rk.cyc && cycSig.length) || (rk.cliff && rk.cliff.known)) {
-      html += '<p class="fineprint">Base safety ' + (100 - rk.base) + ' \u00b7 cyclical \u2212' + rk.cycAdj + ' \u00b7 cliff \u2212' + rk.cliffAdj + ' \u00b7 final ' + sf + '. Higher = safer \u00b7 base scaled to 100 over factors with data (' + rk.maxAvailable + ' pts).</p>';
+    if (rk.cycAdj > 0 || rk.cliffAdj > 0 || rk.concAdj > 0) {
+      var adjParts = ['Base safety ' + (100 - rk.base)];
+      if (rk.cycAdj > 0) adjParts.push('cyclical \u2212' + rk.cycAdj);
+      if (rk.cliffAdj > 0) adjParts.push('cliff \u2212' + rk.cliffAdj);
+      if (rk.concAdj > 0) adjParts.push('concentration \u2212' + rk.concAdj);
+      adjParts.push('final ' + sf);
+      html += '<p class="fineprint">' + adjParts.join(' \u00b7 ') + '. Higher = safer \u00b7 base scaled to 100 over factors with data (' + rk.maxAvailable + ' pts).</p>';
     } else {
       html += '<p class="fineprint">Higher = safer \u00b7 scaled to 100 over factors with data (' + rk.maxAvailable + ' pts).</p>';
     }
