@@ -343,7 +343,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
 .nav-back { position: fixed; left: 14px; top: calc(10px + env(safe-area-inset-top)); z-index: 65; width: 40px; height: 40px; border-radius: 50%; background: var(--elev); border: 1.5px solid var(--line); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); cursor: pointer; padding: 0; }
 .nav-back svg { width: 20px; height: 20px; display: block; }
 .nav-back[hidden] { display: none; }
-.qm-zoomer { overflow: hidden; touch-action: none; }
+.qm-zoomer { overflow: hidden; touch-action: pan-y; }
 .qm-zoomer-in { transform-origin: 0 0; will-change: transform; }
 .qm-zoomer-in.qm-zoom-anim { transition: transform .25s cubic-bezier(0.23, 1, 0.32, 1); }
 /* Similar stocks tiles (2026-11-21): a Robinhood-style horizontal
@@ -1385,7 +1385,7 @@ table.factors .info-row .info-text.open { max-height: 900px; }
 .mkt-aaii-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
 .mkt-aaii-avg { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: .55; }
 .mkt-aaii-val { width: 76px; flex: none; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.mkt-chart { position: relative; touch-action: none; cursor: crosshair; }
+.mkt-chart { position: relative; touch-action: pan-y; cursor: crosshair; }
 .mkt-chart, .mkt-chart * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .mkt-scrub-line { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: var(--muted); opacity: .55; pointer-events: none; }
 .mkt-scrub-dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2.5px var(--card); pointer-events: none; }
