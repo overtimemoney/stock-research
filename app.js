@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230203737';
+var APP_BUILD = 'stock-research-20261230204556';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -646,6 +646,10 @@ async function fetchStock(ticker, opts) {
   var srcBiz = async function () { try {
     var seg = await fetchSegmentsApp(T);
     if (seg) d.bizSegs = segShares(seg);
+    try {
+      var cc = await relayJSON('https://api.mispricedstocks.app/cust-conc?t=' + encodeURIComponent(T), 20000);
+      if (cc && cc.ok && isNum(cc.pct)) d.custConc = cc;
+    } catch (e) {}
     var cache = lsGet(BIZ_KEY, {});
     var hit = cache[T];
     if (hit && hit.line && hit.v === 3 && (Date.now() - hit.ts) < 7 * 864e5) { d.bizLine = hit.line; return; }
@@ -3277,14 +3281,13 @@ function riskScore(d, w) {
   var cliff = fwdCliff(d);
   var afterCliff = afterCyc;
   if (afterCyc != null && cliff.severity > 0) afterCliff = Math.round(afterCyc + (100 - afterCyc) * cliff.severity * 0.6);
-  // Revenue concentration overlay (Justin 2026-12-30): one segment
+  // Customer concentration overlay (Justin 2026-12-30): one customer
   // over half of revenue is a single point of failure. Severity
-  // scales with how far past 50% the top segment sits.
+  // scales with how far past 50% that customer sits.
   var conc = { severity: 0, top: null };
-  var segs = (d.bizSegs || []).filter(function (s) { return s.name !== 'Everything else' && isNum(s.pct); });
-  if (segs.length >= 2 && segs[0].pct > 50) {
-    conc.top = segs[0];
-    conc.severity = Math.min(0.8, (segs[0].pct - 50) / 50);
+  if (d.custConc && isNum(d.custConc.pct) && d.custConc.pct > 50) {
+    conc.top = { name: 'one customer', pct: d.custConc.pct };
+    conc.severity = Math.min(0.8, (d.custConc.pct - 50) / 50);
   }
   var score = afterCliff;
   if (afterCliff != null && conc.severity > 0) score = Math.round(afterCliff + (100 - afterCliff) * conc.severity * 0.6);
@@ -5311,8 +5314,8 @@ function renderScorecard(d) {
     }
     if (rk.conc && rk.concAdj > 0) {
       var concMath = 'Safety lost = (100 \u2212 ' + (rk.base + rk.cycAdj + rk.cliffAdj) + ') \u00d7 severity ' + fmtNum(rk.conc.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.concAdj + ' \u2192 final safety ' + sf + '.';
-      html += factorRowHtml({ name: 'Revenue concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from ' + rk.conc.top.name, note: 'More than half of revenue from one source', max: 0 }, null, -rk.concAdj, concMath,
-        'When one line of business is more than half of revenue, the whole company rides on it. A lost customer, a price war, or a technology shift in that one segment hits everything at once, with nothing else big enough to cushion it.<br><br>This stock: ' + esc(rk.conc.top.name) + ' is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest fiscal year, company filings).');
+      html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from one customer', note: 'More than half of revenue from one customer', max: 0 }, null, -rk.concAdj, concMath,
+        'When one customer is more than half of revenue, losing them, or even a cut in their orders, hits the whole company at once. That customer also holds the pricing power in every negotiation.<br><br>This stock: one customer is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest 10-K major-customer disclosure).');
     }
     html += '</table>';
     if (rk.cycAdj > 0 || rk.cliffAdj > 0 || rk.concAdj > 0) {
