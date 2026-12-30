@@ -62,7 +62,7 @@ function dcaBacktest(rows, base) {
   }
   var last = rows[rows.length - 1].c;
   function irr(flows, endVal) {
-    var lo = -0.9, hi = 5;
+    var lo = -0.9, hi = 50;
     function npv(r) {
       var s = endVal / Math.pow(1 + r, flows.length / 12);
       for (var i = 0; i < flows.length; i++) s -= flows[i] / Math.pow(1 + r, i / 12);
