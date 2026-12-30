@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230213844';
+var APP_BUILD = 'stock-research-20261230222224';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -610,7 +610,7 @@ async function fetchStock(ticker, opts) {
       if (r.ok) {
         var j = await r.json();
         if (j && j.ok && j.source === 'Nasdaq' && Array.isArray(j.rows) && j.rows.length >= 3) {
-          d.epsForecasts = j.rows;
+          d.epsForecasts = thinGuard(j.rows);
           d.sources.push('Nasdaq estimates');
           return;
         }
@@ -624,7 +624,7 @@ async function fetchStock(ticker, opts) {
       });
       var srows = parseShoofaForecast(sh);
       if (srows.length >= 3) {
-        d.epsForecasts = srows;
+        d.epsForecasts = thinGuard(srows);
         d.sources.push('Shoofa estimates');
         /* Shoofa revenue fills revPath when StockAnalysis failed
          * (OUST 2026-12-26: builder Rev/sh stayed 0.00). */
@@ -1222,6 +1222,31 @@ function applyWeights(factors, map) {
  * $0.20). Guards: needs trailing EPS > 0 and at least 2 forecast
  * years; a path ending in losses returns -100. Null when it can't
  * be computed -- the factor then falls back to next-year growth. */
+
+/* Thin-analyst guard (Justin 2026-12-30): a far-year EPS estimate
+ * from 1-2 analysts only gets trimmed when its growth ACCELERATES
+ * past the previous year. Blend toward prior growth by analyst
+ * count (n/3 weight), cap growth at 50%. Decelerating thin years
+ * pass through untouched. */
+function thinGuard(rows) {
+  if (!Array.isArray(rows)) return rows;
+  var out = rows.map(function (r) { return Object.assign({}, r); });
+  for (var i = 2; i < out.length; i++) {
+    var prev = out[i - 1], prev2 = out[i - 2], cur = out[i];
+    if (!isNum(cur.eps) || !isNum(prev.eps) || !isNum(prev2.eps)) continue;
+    if (prev.eps <= 0 || prev2.eps <= 0) continue;
+    var n = isNum(cur.n) ? cur.n : 99;
+    if (n >= 3) continue;
+    var gPrev = prev.eps / prev2.eps - 1;
+    var g = cur.eps / prev.eps - 1;
+    if (g <= gPrev) continue;
+    var w = Math.max(0, n) / 3;
+    var gAdj = Math.min(0.5, g * w + gPrev * (1 - w));
+    if (gAdj < g) cur.eps = prev.eps * (1 + gAdj);
+  }
+  return out;
+}
+
 function epsPathGrowth(d) {
   if (!d || !isNum(d.epsTTM) || d.epsTTM <= 0) return null;
   var fc = (d.epsForecasts || []).filter(function (f) { return f && isNum(f.eps); }).slice(0, 4);
