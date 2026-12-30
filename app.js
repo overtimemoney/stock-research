@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230212139';
+var APP_BUILD = 'stock-research-20261230212752';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -3274,13 +3274,13 @@ function riskScore(d, w) {
   // severity x 0.6. Severity 0 leaves the base untouched, exactly.
   var cyc = cyclicalSeverity(d);
   var afterCyc = base;
-  if (base != null && cyc.severity > 0) afterCyc = Math.min(100, base + Math.round((100 - base) * cyc.severity * 0.2));
+  if (base != null && cyc.severity > 0) afterCyc = Math.min(100, base + Math.round((100 - base) * cyc.severity * 0.4));
   // Forward-cliff overlay (2026-11-15): the same treatment for a
   // cliff visible in the forecast instead of in history -- it
   // stacks on whatever the cyclical overlay left.
   var cliff = fwdCliff(d);
   var afterCliff = afterCyc;
-  if (afterCyc != null && cliff.severity > 0) afterCliff = Math.min(100, afterCyc + Math.round((100 - afterCyc) * cliff.severity * 0.2));
+  if (afterCyc != null && cliff.severity > 0) afterCliff = Math.min(100, afterCyc + Math.round((100 - afterCyc) * cliff.severity * 0.4));
   // Customer concentration overlay (Justin 2026-12-30): one customer
   // over half of revenue is a single point of failure. Severity
   // scales with how far past 50% that customer sits.
@@ -3302,7 +3302,7 @@ function riskScore(d, w) {
       : concPct >= 50 ? 0.5 : 0.25;
   }
   var score = afterCliff;
-  if (afterCliff != null && conc.severity > 0) score = Math.min(100, afterCliff + Math.round((100 - afterCliff) * conc.severity * 0.2));
+  if (afterCliff != null && conc.severity > 0) score = Math.min(100, afterCliff + Math.round((100 - afterCliff) * conc.severity * 0.4));
   var verdict = null;
   if (score != null) verdict = score <= 25 ? 'Low risk' : score <= 45 ? 'Moderate risk' : score <= 65 ? 'Elevated risk' : 'High risk';
   return { factors: factors, got: got, maxAvailable: maxAvailable, base: base, score: score, verdict: verdict, cyc: cyc, cycAdj: base != null ? afterCyc - base : null, cliff: cliff, cliffAdj: afterCyc != null ? afterCliff - afterCyc : null, conc: conc, concAdj: afterCliff != null ? score - afterCliff : null };
@@ -5331,7 +5331,7 @@ function renderScorecard(d) {
       if (!rk.cyc.gatePassed) cNote += ' \u00b7 gate not met, no adjustment';
       else if (rk.cyc.limitedHistory) cNote += ' \u00b7 limited history';
       var cDetail = INFO_TEXT.cycsev + (cParts.length ? '<br><br>This stock: ' + esc(cParts.join(' \u00b7 ')) + '.' : '');
-      var cycMath = 'Safety lost = ' + fmtNum(rk.cyc.severity * 20, 0) + '% of safety ' + (100 - rk.base) + ' = \u2212' + rk.cycAdj + ' \u2192 safety ' + (100 - rk.base - rk.cycAdj) + '.';
+      var cycMath = 'Safety lost = ' + fmtNum(rk.cyc.severity * 40, 0) + '% of safety ' + (100 - rk.base) + ' = \u2212' + rk.cycAdj + ' \u2192 safety ' + (100 - rk.base - rk.cycAdj) + '.';
       if (cParts.length) cycMath = 'Severity ' + fmtNum(rk.cyc.severity, 2) + ': ' + cParts.join(' \u00b7 ') + '. ' + cycMath;
       html += factorRowHtml({ name: 'Cyclical earnings risk', display: 'Severity ' + fmtNum(rk.cyc.severity, 2), note: cNote, max: 0 }, null, -rk.cycAdj, cycMath, cDetail);
     }
@@ -5340,11 +5340,11 @@ function renderScorecard(d) {
       if (rk.cliff.stamped) fNote = 'From the stored scan check';
       var fDetail = INFO_TEXT.cliffsev;
       if (rk.cliff.severity > 0 && isNum(rk.cliff.peak) && isNum(rk.cliff.worst)) fDetail += '<br><br>This stock: EPS peaks at ' + fmtNum(rk.cliff.peak) + ' (' + esc(rk.cliff.peakLabel) + '), then falls to ' + fmtNum(rk.cliff.worst) + ' by ' + esc(rk.cliff.worstLabel) + ' \u2014 a ' + fmtNum(Math.abs(rk.cliff.drop) * 100, 0) + '% fall.';
-      var cliffMath = 'Safety lost = ' + fmtNum(rk.cliff.severity * 20, 0) + '% of safety ' + (100 - rk.base - rk.cycAdj) + ' = \u2212' + rk.cliffAdj + ' \u2192 safety ' + (100 - rk.base - rk.cycAdj - rk.cliffAdj) + '.';
+      var cliffMath = 'Safety lost = ' + fmtNum(rk.cliff.severity * 40, 0) + '% of safety ' + (100 - rk.base - rk.cycAdj) + ' = \u2212' + rk.cliffAdj + ' \u2192 safety ' + (100 - rk.base - rk.cycAdj - rk.cliffAdj) + '.';
       html += factorRowHtml({ name: 'Earnings cliff ahead', display: 'Severity ' + fmtNum(rk.cliff.severity, 2), note: fNote, max: 0 }, null, -rk.cliffAdj, cliffMath, fDetail);
     }
     if (rk.conc && rk.concAdj > 0) {
-      var concMath = 'Safety lost = ' + fmtNum(rk.conc.severity * 20, 0) + '% of safety = \u2212' + rk.concAdj + ' pts \u2192 final safety ' + sf + '.';
+      var concMath = 'Safety lost = ' + fmtNum(rk.conc.severity * 40, 0) + '% of safety = \u2212' + rk.concAdj + ' pts \u2192 final safety ' + sf + '.';
       html += factorRowHtml({ name: 'Customer concentration', display: fmtNum(rk.conc.top.pct, 0) + '% from ' + rk.conc.top.name, note: 'One source is a huge share of revenue', max: 0 }, null, -rk.concAdj, concMath,
         'When one customer is more than half of revenue, losing them, or even a cut in their orders, hits the whole company at once. That customer also holds the pricing power in every negotiation.<br><br>This stock: one customer is ' + fmtNum(rk.conc.top.pct, 0) + '% of revenue (latest 10-K major-customer disclosure).');
     }
