@@ -1812,3 +1812,13 @@ a.set-row { text-decoration: none; }
 .dca-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .dca-ladder-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .btn-mini.on{background:var(--gold);color:#000;border-color:var(--gold)}
+
+.factor-row{cursor:pointer}
+.factor-row:active{background:var(--card)}
+.factor-card{position:fixed;inset:0;z-index:200;background:var(--bg,#0d0d0f);padding:64px 24px 24px;overflow-y:auto;opacity:0;transform:translateY(14px);transition:opacity .22s ease,transform .22s ease}
+.factor-card.on{opacity:1;transform:none}
+.factor-card-x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
+.factor-card-name{font-size:17px;color:var(--muted);font-weight:700}
+.factor-card-val{font-size:52px;font-weight:800;margin:6px 0}
+.factor-card-note{font-size:17px;line-height:1.5}
+.factor-card-info{font-size:16px;line-height:1.6;color:var(--muted);margin:14px 0}

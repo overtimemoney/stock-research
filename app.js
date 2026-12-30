@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230161157';
+var APP_BUILD = 'stock-research-20261230173453';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4156,6 +4156,47 @@ var FACTOR_INFO = {
   'Debt / Equity': 'debteq', 'Beta (volatility)': 'beta', 'Company size': 'size',
   'EPS trend, next yr': 'epstrend', 'Current ratio': 'currentratio', 'Boom-bust pattern': 'boombust'
 };
+
+/* Factor rows (Justin 2026-12-30): no small explainer text under
+ * each factor. Tap a row for a full-screen card: the stock's value
+ * big, explanation and points math underneath. */
+function factorRowHtml(f, ik, pts, math, detailHtml) {
+  var payload = encodeURIComponent(JSON.stringify({
+    name: f.name, display: f.display, note: f.note || '',
+    info: detailHtml || (ik && INFO_TEXT[ik] ? INFO_TEXT[ik] : ''),
+    math: math || '', pts: pts, max: f.max
+  }));
+  var ptsHtml = f.max === 0 && pts >= 0 ? '<strong>off</strong>'
+    : '<strong>' + fmtPts(pts) + '</strong>' + (f.max ? ' / ' + fmtPts(f.max) : '');
+  return '<tr class="factor-row" data-factor="' + payload + '" tabindex="0" role="button" aria-label="' +
+    esc(f.name) + ' details"><td><strong>' + esc(f.name) + '</strong></td><td>' + esc(f.display) +
+    '</td><td class="num">' + ptsHtml + '</td></tr>';
+}
+function openFactorCard(p) {
+  var old = document.getElementById('factor-card');
+  if (old) old.remove();
+  var el = document.createElement('div');
+  el.id = 'factor-card';
+  el.className = 'factor-card';
+  el.innerHTML = '<button type="button" class="factor-card-x" aria-label="Close">\u00d7</button>' +
+    '<div class="factor-card-name">' + esc(p.name) + '</div>' +
+    '<div class="factor-card-val">' + esc(p.display) + '</div>' +
+    (p.max ? '<div class="fineprint">' + fmtPts(p.pts) + ' of ' + fmtPts(p.max) + ' points</div>' : '') +
+    (p.note ? '<p class="factor-card-note">' + esc(p.note) + '</p>' : '') +
+    (p.info ? '<div class="factor-card-info">' + p.info + '</div>' : '') +
+    (p.math ? '<div class="math-box">' + esc(p.math) + '</div>' : '');
+  document.body.appendChild(el);
+  requestAnimationFrame(function () { el.classList.add('on'); });
+  function close() { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 220); }
+  el.querySelector('.factor-card-x').addEventListener('click', close);
+  el.addEventListener('click', function (e) { if (e.target === el) close(); });
+}
+document.addEventListener('click', function (e) {
+  var row = e.target.closest && e.target.closest('[data-factor]');
+  if (!row) return;
+  try { openFactorCard(JSON.parse(decodeURIComponent(row.getAttribute('data-factor')))); } catch (err) {}
+});
+
 function infoDot(key) {
   return INFO_TEXT[key] ? ' <button type="button" class="info-dot" data-info="' + key + '" aria-label="What does this mean?">i</button>' : '';
 }
@@ -5174,9 +5215,7 @@ function renderScorecard(d) {
     html += '<table class="factors"><tr><th>Factor</th><th>Value</th><th class="num">Points</th></tr>';
     sc.factors.forEach(function (f, fi) {
       var ik = FACTOR_INFO[f.name];
-      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-v' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtPts(f.pts) + '</strong> / ' + fmtPts(f.max)) + '</button></td></tr>';
-      if (ik) html += '<tr class="info-row"><td colspan="3">' + infoText(ik) + '</td></tr>';
-      html += '<tr class="math-row" id="math-v' + fi + '" hidden><td colspan="3"><div class="math-box">' + esc(f.math) + '</div></td></tr>';
+      html += factorRowHtml(f, ik, f.pts, f.math);
     });
     html += '</table>';
     if (sc.maxAvailable < 100) {
@@ -5208,9 +5247,7 @@ function renderScorecard(d) {
     html += '<table class="factors"><tr><th>Safety factor</th><th>Value</th><th class="num">Safety pts</th></tr>';
     rk.factors.forEach(function (f, fi) {
       var ik = FACTOR_INFO[f.name];
-      html += '<tr><td><strong>' + esc(f.name) + '</strong>' + (ik ? infoDot(ik) : '') + '<div class="factor-note">' + esc(f.note) + '</div></td><td>' + esc(f.display) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-r' + fi + '" aria-expanded="false">' + (f.max === 0 ? '<strong>off</strong>' : '<strong>' + fmtPts(f.max - f.pts) + '</strong> / ' + fmtPts(f.max)) + '</button></td></tr>';
-      if (ik) html += '<tr class="info-row"><td colspan="3">' + infoText(ik) + '</td></tr>';
-      html += '<tr class="math-row" id="math-r' + fi + '" hidden><td colspan="3"><div class="math-box">' + esc(f.sMath || f.math) + '</div></td></tr>';
+      html += factorRowHtml(f, ik, f.max - f.pts, f.sMath || f.math);
     });
     var cycSig = rk.cyc ? [rk.cyc.signals.margin, rk.cyc.signals.epsDD, rk.cyc.signals.epsGrowth, rk.cyc.signals.revSurge].filter(isNum) : [];
     if (rk.cyc && cycSig.length) {
@@ -5229,21 +5266,17 @@ function renderScorecard(d) {
       if (!rk.cyc.gatePassed) cNote += ' \u00b7 gate not met, no adjustment';
       else if (rk.cyc.limitedHistory) cNote += ' \u00b7 limited history';
       var cDetail = INFO_TEXT.cycsev + (cParts.length ? '<br><br>This stock: ' + esc(cParts.join(' \u00b7 ')) + '.' : '');
-      html += '<tr><td><strong>Cyclical earnings risk</strong>' + infoDot('cycsev') + '<div class="factor-note">' + esc(cNote) + '</div></td><td>Severity ' + fmtNum(rk.cyc.severity, 2) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-cyc" aria-expanded="false"><strong>\u2212' + rk.cycAdj + '</strong></button></td></tr>';
-      html += '<tr class="info-row"><td colspan="3"><span class="info-text" data-info-text="cycsev">' + cDetail + '</span></td></tr>';
       var cycMath = 'Safety lost = (100 \u2212 base risk ' + rk.base + ') \u00d7 severity ' + fmtNum(rk.cyc.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.cycAdj + ' \u2192 safety ' + (100 - rk.base - rk.cycAdj) + '.';
-      if (cParts.length) cycMath = 'Severity ' + fmtNum(rk.cyc.severity, 2) + ': ' + cParts.join(' \u00b7 ') + '.<br>' + cycMath;
-      html += '<tr class="math-row" id="math-cyc" hidden><td colspan="3"><div class="math-box">' + cycMath + '</div></td></tr>';
+      if (cParts.length) cycMath = 'Severity ' + fmtNum(rk.cyc.severity, 2) + ': ' + cParts.join(' \u00b7 ') + '. ' + cycMath;
+      html += factorRowHtml({ name: 'Cyclical earnings risk', display: 'Severity ' + fmtNum(rk.cyc.severity, 2), note: cNote, max: 0 }, null, -rk.cycAdj, cycMath, cDetail);
     }
     if (rk.cliff && rk.cliff.known) {
       var fNote = rk.cliff.severity > 0 ? 'Earnings peak inside the forecast, then fall' : 'No fall after the forecast peak';
       if (rk.cliff.stamped) fNote = 'From the stored scan check';
       var fDetail = INFO_TEXT.cliffsev;
       if (rk.cliff.severity > 0 && isNum(rk.cliff.peak) && isNum(rk.cliff.worst)) fDetail += '<br><br>This stock: EPS peaks at ' + fmtNum(rk.cliff.peak) + ' (' + esc(rk.cliff.peakLabel) + '), then falls to ' + fmtNum(rk.cliff.worst) + ' by ' + esc(rk.cliff.worstLabel) + ' \u2014 a ' + fmtNum(Math.abs(rk.cliff.drop) * 100, 0) + '% fall.';
-      html += '<tr><td><strong>Earnings cliff ahead</strong>' + infoDot('cliffsev') + '<div class="factor-note">' + esc(fNote) + '</div></td><td>Severity ' + fmtNum(rk.cliff.severity, 2) + '</td><td class="num"><button type="button" class="pts-btn" data-mathbtn data-mathtarget="math-cliff" aria-expanded="false"><strong>\u2212' + rk.cliffAdj + '</strong></button></td></tr>';
-      html += '<tr class="info-row"><td colspan="3"><span class="info-text" data-info-text="cliffsev">' + fDetail + '</span></td></tr>';
       var cliffMath = 'Safety lost = (100 \u2212 ' + (rk.base + rk.cycAdj) + ') \u00d7 severity ' + fmtNum(rk.cliff.severity, 2) + ' \u00d7 0.6 = \u2212' + rk.cliffAdj + ' \u2192 final safety ' + sf + '.';
-      html += '<tr class="math-row" id="math-cliff" hidden><td colspan="3"><div class="math-box">' + cliffMath + '</div></td></tr>';
+      html += factorRowHtml({ name: 'Earnings cliff ahead', display: 'Severity ' + fmtNum(rk.cliff.severity, 2), note: fNote, max: 0 }, null, -rk.cliffAdj, cliffMath, fDetail);
     }
     html += '</table>';
     if ((rk.cyc && cycSig.length) || (rk.cliff && rk.cliff.known)) {
