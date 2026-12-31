@@ -223,6 +223,7 @@ function dcaInit() {
     try { localStorage.setItem('dcaPrefs', JSON.stringify({ ticker: dcaState.ticker, base: dcaState.base })); } catch (e) {}
     dcaRender();
   }
+  if (typeof attachAutocomplete === 'function') attachAutocomplete(tIn, function () { run(); });
   go.addEventListener('click', run);
   tIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
   document.querySelectorAll('[data-dca-chip]').forEach(function (c) {
