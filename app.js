@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231053943';
+var APP_BUILD = 'stock-research-20261231224142';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11426,6 +11426,26 @@ async function renderPortfolio(doFetch) {
       else slices.push({ label: r.p.ticker, name: r.qt.name || r.p.ticker, val: r.val, col: colorOf[r.p.ticker], initial: r.p.ticker.charAt(0) });
     });
     if (otherVal > 0) slices.push({ label: 'Other', name: 'Other holdings', val: otherVal, col: '#5B7183', initial: '\u2022', members: otherMembers });
+    var THEME_COLS = { 'Technology': '#2E5A9C', 'Communication Services': '#1E7A7A', 'Consumer Cyclical': '#C9972B', 'Financial Services': '#7A5A9C', 'Consumer Defensive': '#8A8F98', 'Healthcare': '#3E9C6B', 'Energy': '#C25E2B', 'Industrials': '#5A7A9C', 'Basic Materials': '#9C7A3E', 'Real Estate': '#9C4A6B', 'Utilities': '#4A9C8A' };
+    var dsTh = (typeof getScanData === 'function') ? getScanData() : null;
+    slices.forEach(function (s) {
+      var rec = dsTh && dsTh.recs ? dsTh.recs[s.label] : null;
+      s.theme = rec ? sectorOf(rec) : 'Other';
+    });
+    slices.sort(function (x, y) {
+      var tx = pfThemeList.findIndex(function (t) { return t.k === x.theme; });
+      var ty = pfThemeList.findIndex(function (t) { return t.k === y.theme; });
+      if (tx !== ty) return (tx < 0 ? 99 : tx) - (ty < 0 ? 99 : ty);
+      return y.val - x.val;
+    });
+    var themeSeen = {};
+    slices.forEach(function (s) {
+      var base = THEME_COLS[s.theme] || '#5B7183';
+      var n = themeSeen[s.theme] = (themeSeen[s.theme] || 0) + 1;
+      var f = Math.min(0.45, (n - 1) * 0.16);
+      var rgb = [1, 3, 5].map(function (i) { var v = parseInt(base.slice(i, i + 2), 16); return Math.round(v + (255 - v) * f); });
+      s.col = 'rgb(' + rgb.join(',') + ')'; s.baseCol = base;
+    });
     var C = 2 * Math.PI * 78, off = 0, circles = '', pills = '';
     var mids = [];
     var sliceByLabel = {};
@@ -11455,9 +11475,10 @@ async function renderPortfolio(doFetch) {
       if (!moved) break;
     }
     mids.forEach(function (m) {
-      var x = 50 + 44.5 * Math.cos(m.ang), y = 50 + 44.5 * Math.sin(m.ang);
-      x = Math.min(90.5, Math.max(9.5, x)); y = Math.min(93.5, Math.max(6.5, y));
-      pills += '<span class="pf-pill" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%"><span class="pf-pill-dot" style="background:' + m.s.col + ';color:' + pfInk(m.s.col) + '">' + esc(m.s.initial) + (m.s.label !== 'Other' ? pfLogoImg(m.s.label) : '') + '</span>' + fmtNum(m.frac * 100, 0) + '%</span>';
+      if (m.frac < 0.045) return;
+      var x = 100 + 78 * Math.cos(m.ang), y = 100 + 78 * Math.sin(m.ang);
+      pills += '<text x="' + x.toFixed(1) + '" y="' + (y - 1).toFixed(1) + '" text-anchor="middle" class="pf-slice-t">' + esc(m.s.label) + '</text>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 9).toFixed(1) + '" text-anchor="middle" class="pf-slice-p">' + fmtNum(m.frac * 100, 0) + '%</text>';
     });
     // Donut center = Overall score + expected return (Justin's
     // move, 2026-12-06 -- they lived in a separate Outlook card
@@ -11478,15 +11499,15 @@ async function renderPortfolio(doFetch) {
       var ringCols = ['#F8C73D', '#C9A227', '#8A6D1F', '#5A5A5E', '#3A3A3E'];
       pfThemeList.forEach(function (t, i) {
         var seg = Math.max(t.pct / 100 * RC - 2, 0.5);
-        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + ringCols[Math.min(i, 4)] + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
+        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + (THEME_COLS[t.k] || '#5B7183') + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
         roff += t.pct / 100 * RC;
       });
-      legend = '<div class="pf-theme-legend"><div class="pf-theme-verdict">' + esc(pfThemeVerdict) + '</div>' +
-        pfThemeList.slice(0, 5).map(function (t, i) {
-          return '<span><i style="background:' + ringCols[Math.min(i, 4)] + '"></i>' + esc(t.k) + ' ' + Math.round(t.pct) + '%</span>';
+      legend = '<div class="pf-theme-rows"><div class="pf-theme-verdict">' + esc(pfThemeVerdict) + '</div>' +
+        pfThemeList.map(function (t) {
+          return '<div class="pf-theme-row2"><span><i style="background:' + (THEME_COLS[t.k] || '#5B7183') + '"></i>' + esc(t.k) + '</span><strong>' + Math.round(t.pct) + '%</strong></div>';
         }).join('') + '</div>';
     }
-    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + center + '</svg>' + pills + '</div>' + legend + '<div class="pf-pop" hidden></div>';
+    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + pills + center + '</svg></div>' + legend + '<div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
   var totGain = totVal - totCost;
