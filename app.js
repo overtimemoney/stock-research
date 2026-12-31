@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231005010';
+var APP_BUILD = 'stock-research-20261231005217';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11370,7 +11370,6 @@ async function renderPortfolio(doFetch) {
         '<span class="wl-left"><span class="wl-t">' + esc(p.ticker) + '</span>' +
         (qt.name ? '<span class="pf-name">' + esc(qt.name) + '</span>' : '') + '</span>' +
         '<span class="wl-right"><span class="pf-valpill"' + (isClosed ? '' : ' data-pf-disp="1"') + (isClosed ? '' : (function () { var f = pfDispFigure(r, frac); return f.col ? ' style="color:' + f.col + '"' : ''; })()) + '>' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : pfDispFigure(r, frac).txt) + '</span></span>' +
-        '<span class="pf-chev">\u25be</span>' +
       '</button>';
     {
       rowH += '<div class="pf-detail"' + (open ? '' : ' hidden') + '>' +
