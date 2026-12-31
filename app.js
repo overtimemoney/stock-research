@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261230222640';
+var APP_BUILD = 'stock-research-20261231003512';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11369,8 +11369,8 @@ async function renderPortfolio(doFetch) {
         '<span class="wl-right"><span class="pf-valpill"' + (isClosed ? '' : ' data-pf-disp="1"') + (isClosed ? '' : (function () { var f = pfDispFigure(r, frac); return f.col ? ' style="color:' + f.col + '"' : ''; })()) + '>' + (isClosed ? (rzH && isNum(rzH.gain) ? (rzH.gain >= 0 ? '+' : '') + fmtMoney(rzH.gain, 0) : 'Sold') : pfDispFigure(r, frac).txt) + '</span></span>' +
         '<span class="pf-chev">\u25be</span>' +
       '</button>';
-    if (open) {
-      rowH += '<div class="pf-detail">' +
+    {
+      rowH += '<div class="pf-detail"' + (open ? '' : ' hidden') + '>' +
         pfKv('Shares', fmtShares(p.shares)) +
         (isNum(qt.dayChg) ? pfKv('Today', '<span class="' + (qt.dayChg >= 0 ? 'up' : 'down') + '">' + fmtPct(qt.dayChg) + '</span>') : '') +
         pfKv('Dividends', p.drip ? 'Reinvested (DRIP)' : 'Paid as cash') +
@@ -11506,7 +11506,12 @@ async function renderPortfolio(doFetch) {
     b.addEventListener('click', function () {
       var T = b.getAttribute('data-pf-toggle');
       pfOpen[T] = !pfOpen[T];
-      renderPortfolio(false);
+      var row = b.closest('.pf-row');
+      var det = row ? row.querySelector('.pf-detail') : null;
+      if (row) row.classList.toggle('open', !!pfOpen[T]);
+      b.setAttribute('aria-expanded', !!pfOpen[T]);
+      if (det && typeof ddAnimBody === 'function') ddAnimBody(det, !!pfOpen[T]);
+      else renderPortfolio(false);
     });
   });
   document.querySelectorAll('[data-pf-menu]').forEach(function (b) {
