@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231050749';
+var APP_BUILD = 'stock-research-20261231050958';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -4382,8 +4382,15 @@ function ddAnimBody(body, open) {
    * so the speed stays consistent instead of crawling the last bit. */
   if (curH != null && h > 0) dur = Math.max(90, Math.round(dur * Math.abs(toH - fromH) / h));
   body.style.overflow = 'hidden';
-  var a = body.animate(
-    [{ height: fromH + 'px', opacity: fromO }, { height: toH + 'px', opacity: toO }],
+  var cs = window.getComputedStyle(body);
+  var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  var marT = parseFloat(cs.marginTop) || 0, marB = parseFloat(cs.marginBottom) || 0;
+  var kf = open
+    ? [{ height: fromH + 'px', opacity: fromO, paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px' },
+       { height: toH + 'px', opacity: toO, paddingTop: padT + 'px', paddingBottom: padB + 'px', marginTop: marT + 'px', marginBottom: marB + 'px' }]
+    : [{ height: fromH + 'px', opacity: fromO, paddingTop: padT + 'px', paddingBottom: padB + 'px', marginTop: marT + 'px', marginBottom: marB + 'px' },
+       { height: toH + 'px', opacity: toO, paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px' }];
+  var a = body.animate(kf,
     { duration: dur, easing: open ? 'cubic-bezier(0.23, 1, 0.32, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)' });
   body._ddAnim = a;
   /* Hold the toggle header still on screen while the body reflows. */
