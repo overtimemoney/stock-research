@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231044252';
+var APP_BUILD = 'stock-research-20261231050749';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11355,7 +11355,7 @@ async function renderPortfolio(doFetch) {
     if (isNum(ka) !== isNum(kb)) return isNum(ka) ? -1 : 1;
     return byVal(a, b);
   });
-  var pfThemeHtml = '';
+  var pfThemeHtml = '', pfThemeList = [], pfThemeVerdict = '';
   try {
     var dsT = (typeof getScanData === 'function') ? getScanData() : null;
     var byTheme = {}, knownVal = 0;
@@ -11371,7 +11371,8 @@ async function renderPortfolio(doFetch) {
       var verdict = top.pct >= 60 ? 'Mostly one bet: ' + Math.round(top.pct) + '% rides on ' + top.k + '. If that theme has a bad year, the whole portfolio feels it.'
         : top.pct >= 40 ? 'One theme leads: ' + Math.round(top.pct) + '% is ' + top.k + '. Not one bet, but that theme drives your results.'
         : 'Spread across themes. Biggest is ' + top.k + ' at ' + Math.round(top.pct) + '%, so no single theme runs the portfolio.';
-      pfThemeHtml = '<div class="card pf-theme"><h3 style="margin-top:0">One idea or many?</h3><p class="fineprint" style="margin:0 0 10px">' + esc(verdict) + '</p>' +
+      pfThemeList = themes; pfThemeVerdict = verdict;
+      pfThemeHtml = '<div class="card pf-theme" hidden data-pf-theme-card><h3 style="margin-top:0">One idea or many?</h3><p class="fineprint" style="margin:0 0 10px">' + esc(verdict) + '</p>' +
         themes.slice(0, 5).map(function (t) {
           return '<div class="pf-theme-row"><span>' + esc(t.k) + '</span><span class="pf-theme-bar"><i style="width:' + Math.min(100, t.pct).toFixed(0) + '%"></i></span><strong>' + Math.round(t.pct) + '%</strong></div>';
         }).join('') + '</div>';
@@ -11464,7 +11465,21 @@ async function renderPortfolio(doFetch) {
       '<text x="100" y="99" text-anchor="middle" class="pf-c-score" id="pf-c-score">\u2014</text>' +
       '<text x="100" y="119" text-anchor="middle" class="pf-c-l">EST. RETURN</text>' +
       '<text x="100" y="141" text-anchor="middle" class="pf-c-cagr" id="pf-c-cagr">\u2014</text>';
-    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + circles + '</g>' + center + '</svg>' + pills + '</div><div class="pf-pop" hidden></div>';
+    var ring = '', legend = '';
+    if (pfThemeList.length) {
+      var RC = 2 * Math.PI * 96, roff = 0;
+      var ringCols = ['#F8C73D', '#C9A227', '#8A6D1F', '#5A5A5E', '#3A3A3E'];
+      pfThemeList.forEach(function (t, i) {
+        var seg = Math.max(t.pct / 100 * RC - 2, 0.5);
+        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + ringCols[Math.min(i, 4)] + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
+        roff += t.pct / 100 * RC;
+      });
+      legend = '<div class="pf-theme-legend"><div class="pf-theme-verdict">' + esc(pfThemeVerdict) + '</div>' +
+        pfThemeList.slice(0, 5).map(function (t, i) {
+          return '<span><i style="background:' + ringCols[Math.min(i, 4)] + '"></i>' + esc(t.k) + ' ' + Math.round(t.pct) + '%</span>';
+        }).join('') + '</div>';
+    }
+    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + center + '</svg>' + pills + '</div>' + legend + '<div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
   var totGain = totVal - totCost;
