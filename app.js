@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231004805';
+var APP_BUILD = 'stock-research-20261231005010';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -6695,7 +6695,7 @@ function pjSetLoadedStatus(details) {
   status.className = 'status';
   status.innerHTML = 'Adjust the assumptions below, then build.' +
     '<br><button type="button" class="pj-math-toggle" data-pjmore aria-expanded="false">More info <span class="pj-math-chev">\u25be</span></button>' +
-    '<div class="pj-math"><p>' + esc(details) + '</p></div>';
+    '<div class="pj-math" hidden><p>' + esc(details) + '</p></div>';
 }
 var pjStatusHead = '', pjStatusBits = null;
 function pjRenderLoadedStatus() {
@@ -6859,7 +6859,7 @@ function runProjection() {
   }
   if (hasNeg) exLine += ' Years at or below $0 EPS can\u2019t compound a %, so Bear/Bull scale those years\u2019 dollar step by the same \u00d7 0.8 / \u00d7 1.2.';
   html += '<div class="pj-math-wrap"><button type="button" class="pj-math-toggle" data-pjmath aria-expanded="false">Show math <span class="pj-math-chev">\u25be</span></button>' +
-    '<div class="pj-math">' +
+    '<div class="pj-math" hidden>' +
     '<p><strong>Growth:</strong> each year\u2019s growth is scaled \u2014 Bear \u00d7 0.8, Base as entered, Bull \u00d7 1.2.' + exLine + '</p>' +
     '<p><strong>Exit ' + (pjMode === 'rev' ? 'P/S' : 'P/E') + ':</strong> your ' + fmtNum(mult, 1) + '\u00d7, scaled \u2014 Bear ' + fmtNum(bearMult, 1) + '\u00d7' + (bearPeUsed ? ' (today\u2019s P/E \u2014 lower than the scaled ' + fmtNum(mult * 0.8, 1) + '\u00d7, so the bear case uses it)' : ' (\u00d7 0.8)') + ' \u00b7 Bull ' + fmtNum(mult * 1.2, 1) + '\u00d7 (\u00d7 1.2).</p>' +
     (pjExitDetail && String($('pj-mult').value) === String(pjMultAuto) ? (pjExitDetail.src === 'ps'
@@ -6875,7 +6875,7 @@ function runProjection() {
   out.innerHTML = html;
   var svB = $('pj-save'); if (svB) svB.addEventListener('click', pjSaveCurrent);
   var mtB = out.querySelector('[data-pjmath]');
-  if (mtB) mtB.addEventListener('click', function () { var b = mtB.nextElementSibling; if (!b) return; var open = b.classList.toggle('open'); mtB.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  if (mtB) mtB.addEventListener('click', function () { var b = mtB.nextElementSibling; if (!b) return; var open = b.hidden; ddAnimBody(b, open); mtB.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   var dlB = $('pj-del'); if (dlB) dlB.addEventListener('click', function () { var all = getProjections(); delete all[curT]; setProjections(all); renderPjSaved(); runProjection(); });
   pjSyncResearchRow();
 }
@@ -13407,7 +13407,7 @@ function initApp() {
   attachAutocomplete($('pf-ticker'), null);
   var pfAddBody = $('pf-add-body');
   function pfSetForm(open) {
-    pfAddBody.hidden = !open;
+    ddAnimBody(pfAddBody, open);
     document.querySelector('.pf-add-card').classList.toggle('open', open);
     $('pf-add-toggle').setAttribute('aria-expanded', String(open));
   }
@@ -13901,7 +13901,8 @@ function initApp() {
     if (!t) return;
     var body = t.nextElementSibling;
     if (!body) return;
-    var open = body.classList.toggle('open');
+    var open = body.hidden;
+    ddAnimBody(body, open);
     t.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
   /* Scoring weights panel: presets + per-factor steppers + reset.

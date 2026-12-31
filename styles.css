@@ -512,8 +512,7 @@ table.factors.scen.micro td, table.factors.scen.micro th { padding: 7px 3px; }
 .pj-math-toggle { background: none; border: 0; color: var(--gold); font: inherit; font-size: 15px; font-weight: 700; padding: 8px 0 2px; cursor: pointer; }
 .pj-math-chev { display: inline-block; transition: transform 160ms ease-out; }
 .pj-math-toggle[aria-expanded="true"] .pj-math-chev { transform: rotate(180deg); }
-.pj-math { display: none; }
-.pj-math.open { display: block; }
+
 .pj-math p { margin: 6px 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
 .pj-math strong { color: var(--ink); }
 
