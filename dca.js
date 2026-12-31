@@ -165,6 +165,20 @@ async function dcaRender() {
     touch = '<p class="fineprint">Intramonth touch: dipped into ' + lowZone.name + ' at $' +
       fmtNum(last.l, 2) + ' this month.</p>';
   }
+  var valNote = '';
+  try {
+    var peH = await relayJSON('https://api.mispricedstocks.app/pe-history?t=' + encodeURIComponent(T), 15000).catch(function () { return null; });
+    var dsD = (typeof getScanData === 'function') ? getScanData() : null;
+    var recD = dsD && dsD.recs ? dsD.recs[T] : null;
+    var fpe = recD && isNum(recD.forwardPE) ? recD.forwardPE : null;
+    if (peH && isNum(peH.avg) && peH.avg > 0 && isNum(fpe) && fpe > 0) {
+      var ratio = fpe / peH.avg;
+      var idx = DCA_ZONES.indexOf(cur.zone);
+      if (ratio <= 0.75 && idx > 0) { cur = { zone: DCA_ZONES[idx - 1], dd: cur.dd, hi: cur.hi }; valNote = 'Valuation tilt: forward P/E ' + fmtNum(fpe, 1) + ' vs its 5-year average ' + fmtNum(peH.avg, 1) + ', cheap for itself, zone bumped up one.'; }
+      else if (ratio >= 1.35 && idx < DCA_ZONES.length - 1) { cur = { zone: DCA_ZONES[idx + 1], dd: cur.dd, hi: cur.hi }; valNote = 'Valuation tilt: forward P/E ' + fmtNum(fpe, 1) + ' vs its 5-year average ' + fmtNum(peH.avg, 1) + ', expensive for itself, zone pulled down one.'; }
+      else valNote = 'Valuation check: forward P/E ' + fmtNum(fpe, 1) + ' vs its 5-year average ' + fmtNum(peH.avg, 1) + ', no tilt.';
+    }
+  } catch (e) {}
   var bt = dcaBacktest(rows, base);
   var amt = cur.zone.mult * base;
   box.innerHTML =
@@ -183,7 +197,7 @@ async function dcaRender() {
     (amt > 0 ? '<div style="margin-top:6px;font-size:17px"><strong>' + dcaMoney(amt) + '</strong> ' +
       '<span class="fineprint">' + cur.zone.mult + ' × ' + dcaMoney(base) + ' usual</span></div>'
       : '<div style="margin-top:6px" class="fineprint">Pause buying and review. Not a buy multiple.</div>') +
-    '</div>' + touch +
+    '</div>' + (valNote ? '<p class="fineprint">' + valNote + '</p>' : '') + touch +
     '<div class="dca-chips" id="dca-range">' + [[12,'1Y'],[36,'3Y'],[60,'5Y'],[120,'10Y'],[100000,'All']].map(function (r) {
       return '<button type="button" class="btn-mini' + ((dcaState.range || 120) === r[0] ? ' on' : '') +
         '" data-dca-range="' + r[0] + '">' + r[1] + '</button>';
