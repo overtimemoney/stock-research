@@ -1825,3 +1825,4 @@ a.set-row { text-decoration: none; }
 .factor-chart-btn{margin-top:18px;width:100%}
 .pf-colhead{display:flex;justify-content:flex-end;padding:4px 2px 8px}
 .pf-coltitle{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0}
+.pf-theme-row{display:flex;align-items:center;gap:10px;font-size:14px;margin:6px 0}.pf-theme-row span:first-child{flex:0 0 38%}.pf-theme-bar{flex:1;height:8px;background:var(--field);border-radius:4px;overflow:hidden}.pf-theme-bar i{display:block;height:100%;background:var(--gold);border-radius:4px}

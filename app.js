@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231033905';
+var APP_BUILD = 'stock-research-20261231044252';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11355,8 +11355,30 @@ async function renderPortfolio(doFetch) {
     if (isNum(ka) !== isNum(kb)) return isNum(ka) ? -1 : 1;
     return byVal(a, b);
   });
+  var pfThemeHtml = '';
+  try {
+    var dsT = (typeof getScanData === 'function') ? getScanData() : null;
+    var byTheme = {}, knownVal = 0;
+    ranked.forEach(function (r) {
+      var rec = dsT && dsT.recs ? dsT.recs[r.p.ticker] : null;
+      var th = rec ? sectorOf(rec) : null;
+      if (!th || th === 'Other') return;
+      byTheme[th] = (byTheme[th] || 0) + r.val; knownVal += r.val;
+    });
+    var themes = Object.keys(byTheme).map(function (k) { return { k: k, pct: byTheme[k] / totVal * 100 }; }).sort(function (x, y) { return y.pct - x.pct; });
+    if (themes.length && totVal > 0 && knownVal / totVal > 0.5) {
+      var top = themes[0];
+      var verdict = top.pct >= 60 ? 'Mostly one bet: ' + Math.round(top.pct) + '% rides on ' + top.k + '. If that theme has a bad year, the whole portfolio feels it.'
+        : top.pct >= 40 ? 'One theme leads: ' + Math.round(top.pct) + '% is ' + top.k + '. Not one bet, but that theme drives your results.'
+        : 'Spread across themes. Biggest is ' + top.k + ' at ' + Math.round(top.pct) + '%, so no single theme runs the portfolio.';
+      pfThemeHtml = '<div class="card pf-theme"><h3 style="margin-top:0">One idea or many?</h3><p class="fineprint" style="margin:0 0 10px">' + esc(verdict) + '</p>' +
+        themes.slice(0, 5).map(function (t) {
+          return '<div class="pf-theme-row"><span>' + esc(t.k) + '</span><span class="pf-theme-bar"><i style="width:' + Math.min(100, t.pct).toFixed(0) + '%"></i></span><strong>' + Math.round(t.pct) + '%</strong></div>';
+        }).join('') + '</div>';
+    }
+  } catch (e) {}
   var pfTitles = { dollars: 'Total amount', cost: 'Cost per share', weight: 'Percent of portfolio', score: 'Overall score', cagr: 'Estimated CAGR' };
-  var html = '<div class="pf-colhead"><span></span><button type="button" class="pf-coltitle" data-pf-disp="1">' + pfTitles[pfDisplayMode()] + ' \u25be</button></div>';
+  var html = pfThemeHtml + '<div class="pf-colhead"><span></span><button type="button" class="pf-coltitle" data-pf-disp="1">' + pfTitles[pfDisplayMode()] + ' \u25be</button></div>';
   ordered.forEach(function (r) {
     var p = r.p, qt = r.qt;
     var isClosed = r.closed;
