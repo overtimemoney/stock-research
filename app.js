@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231003512';
+var APP_BUILD = 'stock-research-20261231004242';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11341,15 +11341,18 @@ async function renderPortfolio(doFetch) {
   // the Sort dropdown can order by expected return (projected CAGR)
   // or Overall score instead -- holdings missing that number sink
   // to the bottom, ties fall back to weight.
-  var pfMode = pfSortMode();
+  var pfMode = pfDisplayMode();
   var byVal = function (a, b) { return (b.val || 0) - (a.val || 0); };
+  var pfKey = function (r) {
+    if (pfMode === 'cagr') return r.cagr;
+    if (pfMode === 'score') return r.mScore;
+    if (pfMode === 'cost') return r.px;
+    return r.val;
+  };
   var ordered = rows.slice().sort(function (a, b) {
-    if (pfMode === 'cagr' || pfMode === 'score') {
-      var ka = pfMode === 'cagr' ? a.cagr : a.mScore;
-      var kb = pfMode === 'cagr' ? b.cagr : b.mScore;
-      if (isNum(ka) && isNum(kb) && ka !== kb) return kb - ka;
-      if (isNum(ka) !== isNum(kb)) return isNum(ka) ? -1 : 1;
-    }
+    var ka = pfKey(a), kb = pfKey(b);
+    if (isNum(ka) && isNum(kb) && ka !== kb) return kb - ka;
+    if (isNum(ka) !== isNum(kb)) return isNum(ka) ? -1 : 1;
     return byVal(a, b);
   });
   var html = '';
