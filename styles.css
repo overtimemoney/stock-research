@@ -398,6 +398,7 @@ table.factors td:first-child:has(.info-dot) { padding-right: 28px; }
  * on More, 8px on sub-toggles) already provides the collapsed
  * gap at rest, and now provides the same gap mid-animation. */
 .dd-body > :first-child, .dd-body > :first-child > :first-child { margin-top: 0; }
+.dd-body { box-sizing: border-box; }
 .more-sec + .more-sec { border-top: 1px solid var(--row-line); margin-top: 8px; padding-top: 8px; }
 .biz-line { font-size: 15px; line-height: 1.45; color: var(--ink); margin: 2px 0 9px; }
 /* Moat / Competitors / TAM dropdown bodies (2026-11-15) */
