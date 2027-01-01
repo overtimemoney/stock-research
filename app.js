@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20270101190501';
+var APP_BUILD = 'stock-research-20270101201312';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11379,7 +11379,7 @@ async function renderPortfolio(doFetch) {
         : top.pct >= 40 ? 'One theme leads: ' + Math.round(top.pct) + '% is ' + top.k + '. Not one bet, but that theme drives your results.'
         : 'Spread across themes. Biggest is ' + top.k + ' at ' + Math.round(top.pct) + '%, so no single theme runs the portfolio.';
       pfThemeList = themes; pfThemeVerdict = verdict;
-      pfThemeHtml = '<div class="card pf-theme" hidden data-pf-theme-card><h3 style="margin-top:0">One idea or many?</h3><p class="fineprint" style="margin:0 0 10px">' + esc(verdict) + '</p>' +
+      pfThemeHtml = '<div class="card pf-theme"><h3 style="margin-top:0">One idea or many?</h3><p class="fineprint" style="margin:0 0 10px">' + esc(verdict) + '</p>' +
         themes.slice(0, 5).map(function (t) {
           return '<div class="pf-theme-row"><span>' + esc(t.k) + '</span><span class="pf-theme-bar"><i style="width:' + Math.min(100, t.pct).toFixed(0) + '%"></i></span><strong>' + Math.round(t.pct) + '%</strong></div>';
         }).join('') + '</div>';
@@ -11426,18 +11426,6 @@ async function renderPortfolio(doFetch) {
       else slices.push({ label: r.p.ticker, name: r.qt.name || r.p.ticker, val: r.val, col: colorOf[r.p.ticker], initial: r.p.ticker.charAt(0) });
     });
     if (otherVal > 0) slices.push({ label: 'Other', name: 'Other holdings', val: otherVal, col: '#5B7183', initial: '\u2022', members: otherMembers });
-    var THEME_COLS = { 'Technology': '#2E5A9C', 'Communication Services': '#1E7A7A', 'Consumer Cyclical': '#C9972B', 'Financial Services': '#7A5A9C', 'Consumer Defensive': '#8A8F98', 'Healthcare': '#3E9C6B', 'Energy': '#C25E2B', 'Industrials': '#5A7A9C', 'Basic Materials': '#9C7A3E', 'Real Estate': '#9C4A6B', 'Utilities': '#4A9C8A' };
-    var dsTh = (typeof getScanData === 'function') ? getScanData() : null;
-    slices.forEach(function (s) {
-      var rec = dsTh && dsTh.recs ? dsTh.recs[s.label] : null;
-      s.theme = rec ? sectorOf(rec) : 'Other';
-    });
-    slices.sort(function (x, y) {
-      var tx = pfThemeList.findIndex(function (t) { return t.k === x.theme; });
-      var ty = pfThemeList.findIndex(function (t) { return t.k === y.theme; });
-      if (tx !== ty) return (tx < 0 ? 99 : tx) - (ty < 0 ? 99 : ty);
-      return y.val - x.val;
-    });
     var C = 2 * Math.PI * 78, off = 0, circles = '', pills = '';
     var mids = [];
     var sliceByLabel = {};
@@ -11466,15 +11454,10 @@ async function renderPortfolio(doFetch) {
       if (wrapGap < GAP) { var wd = (GAP - wrapGap) / 2; mids[mids.length - 1].ang -= wd; mids[0].ang += wd; moved = true; }
       if (!moved) break;
     }
-    var iconPills = '';
     mids.forEach(function (m) {
-      var ix = 50 + 47 * Math.cos(m.ang), iy = 50 + 47 * Math.sin(m.ang);
-      ix = Math.min(93, Math.max(7, ix)); iy = Math.min(93, Math.max(7, iy));
-      iconPills += '<span class="pf-pill pf-iconpill" style="left:' + ix.toFixed(1) + '%;top:' + iy.toFixed(1) + '%"><span class="pf-pill-dot" style="background:' + m.s.col + ';color:' + pfInk(m.s.col) + '">' + esc(m.s.initial) + (m.s.label !== 'Other' ? pfLogoImg(m.s.label) : '') + '</span></span>';
-      if (m.frac < 0.045) return;
-      var x = 100 + 78 * Math.cos(m.ang), y = 100 + 78 * Math.sin(m.ang);
-      pills += '<text x="' + x.toFixed(1) + '" y="' + (y - 1).toFixed(1) + '" text-anchor="middle" class="pf-slice-t">' + esc(m.s.label) + '</text>' +
-        '<text x="' + x.toFixed(1) + '" y="' + (y + 9).toFixed(1) + '" text-anchor="middle" class="pf-slice-p">' + fmtNum(m.frac * 100, 0) + '%</text>';
+      var x = 50 + 44.5 * Math.cos(m.ang), y = 50 + 44.5 * Math.sin(m.ang);
+      x = Math.min(90.5, Math.max(9.5, x)); y = Math.min(93.5, Math.max(6.5, y));
+      pills += '<span class="pf-pill" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%"><span class="pf-pill-dot" style="background:' + m.s.col + ';color:' + pfInk(m.s.col) + '">' + esc(m.s.initial) + (m.s.label !== 'Other' ? pfLogoImg(m.s.label) : '') + '</span>' + fmtNum(m.frac * 100, 0) + '%</span>';
     });
     // Donut center = Overall score + expected return (Justin's
     // move, 2026-12-06 -- they lived in a separate Outlook card
@@ -11489,21 +11472,7 @@ async function renderPortfolio(doFetch) {
       '<text x="100" y="99" text-anchor="middle" class="pf-c-score" id="pf-c-score">\u2014</text>' +
       '<text x="100" y="119" text-anchor="middle" class="pf-c-l">EST. RETURN</text>' +
       '<text x="100" y="141" text-anchor="middle" class="pf-c-cagr" id="pf-c-cagr">\u2014</text>';
-    var ring = '', legend = '';
-    if (pfThemeList.length) {
-      var RC = 2 * Math.PI * 96, roff = 0;
-      var ringCols = ['#F8C73D', '#C9A227', '#8A6D1F', '#5A5A5E', '#3A3A3E'];
-      pfThemeList.forEach(function (t, i) {
-        var seg = Math.max(t.pct / 100 * RC - 2, 0.5);
-        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + ringCols[Math.min(i, 4)] + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
-        roff += t.pct / 100 * RC;
-      });
-      legend = '<div class="pf-theme-rows"><div class="pf-theme-verdict">' + esc(pfThemeVerdict) + '</div>' +
-        pfThemeList.map(function (t) {
-          return '<div class="pf-theme-row2"><span><i style="background:' + ringCols[Math.min(pfThemeList.indexOf(t), 4)] + '"></i>' + esc(t.k) + '</span><strong>' + Math.round(t.pct) + '%</strong></div>';
-        }).join('') + '</div>';
-    }
-    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + pills + center + '</svg>' + iconPills + '</div>' + legend + '<div class="pf-pop" hidden></div>';
+    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + circles + '</g>' + center + '</svg>' + pills + '</div><div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
   var totGain = totVal - totCost;
