@@ -1,4 +1,4 @@
-var APP_BUILD = 'stock-research-20261231224142';
+var APP_BUILD = 'stock-research-20270101190501';
 /* Stock Research PWA — personal stock research with live data.
  * Data sources (public, no key): Finviz (fundamentals), Nasdaq API
  * (quote, summary, EPS forecasts), Yahoo Finance chart (1y history).
@@ -11438,14 +11438,6 @@ async function renderPortfolio(doFetch) {
       if (tx !== ty) return (tx < 0 ? 99 : tx) - (ty < 0 ? 99 : ty);
       return y.val - x.val;
     });
-    var themeSeen = {};
-    slices.forEach(function (s) {
-      var base = THEME_COLS[s.theme] || '#5B7183';
-      var n = themeSeen[s.theme] = (themeSeen[s.theme] || 0) + 1;
-      var f = Math.min(0.45, (n - 1) * 0.16);
-      var rgb = [1, 3, 5].map(function (i) { var v = parseInt(base.slice(i, i + 2), 16); return Math.round(v + (255 - v) * f); });
-      s.col = 'rgb(' + rgb.join(',') + ')'; s.baseCol = base;
-    });
     var C = 2 * Math.PI * 78, off = 0, circles = '', pills = '';
     var mids = [];
     var sliceByLabel = {};
@@ -11474,7 +11466,11 @@ async function renderPortfolio(doFetch) {
       if (wrapGap < GAP) { var wd = (GAP - wrapGap) / 2; mids[mids.length - 1].ang -= wd; mids[0].ang += wd; moved = true; }
       if (!moved) break;
     }
+    var iconPills = '';
     mids.forEach(function (m) {
+      var ix = 50 + 47 * Math.cos(m.ang), iy = 50 + 47 * Math.sin(m.ang);
+      ix = Math.min(93, Math.max(7, ix)); iy = Math.min(93, Math.max(7, iy));
+      iconPills += '<span class="pf-pill pf-iconpill" style="left:' + ix.toFixed(1) + '%;top:' + iy.toFixed(1) + '%"><span class="pf-pill-dot" style="background:' + m.s.col + ';color:' + pfInk(m.s.col) + '">' + esc(m.s.initial) + (m.s.label !== 'Other' ? pfLogoImg(m.s.label) : '') + '</span></span>';
       if (m.frac < 0.045) return;
       var x = 100 + 78 * Math.cos(m.ang), y = 100 + 78 * Math.sin(m.ang);
       pills += '<text x="' + x.toFixed(1) + '" y="' + (y - 1).toFixed(1) + '" text-anchor="middle" class="pf-slice-t">' + esc(m.s.label) + '</text>' +
@@ -11499,15 +11495,15 @@ async function renderPortfolio(doFetch) {
       var ringCols = ['#F8C73D', '#C9A227', '#8A6D1F', '#5A5A5E', '#3A3A3E'];
       pfThemeList.forEach(function (t, i) {
         var seg = Math.max(t.pct / 100 * RC - 2, 0.5);
-        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + (THEME_COLS[t.k] || '#5B7183') + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
+        ring += '<circle cx="100" cy="100" r="96" fill="none" stroke="' + ringCols[Math.min(i, 4)] + '" stroke-width="5" stroke-dasharray="' + seg.toFixed(1) + ' ' + (RC - seg).toFixed(1) + '" stroke-dashoffset="' + (-roff).toFixed(1) + '"/>';
         roff += t.pct / 100 * RC;
       });
       legend = '<div class="pf-theme-rows"><div class="pf-theme-verdict">' + esc(pfThemeVerdict) + '</div>' +
         pfThemeList.map(function (t) {
-          return '<div class="pf-theme-row2"><span><i style="background:' + (THEME_COLS[t.k] || '#5B7183') + '"></i>' + esc(t.k) + '</span><strong>' + Math.round(t.pct) + '%</strong></div>';
+          return '<div class="pf-theme-row2"><span><i style="background:' + ringCols[Math.min(pfThemeList.indexOf(t), 4)] + '"></i>' + esc(t.k) + '</span><strong>' + Math.round(t.pct) + '%</strong></div>';
         }).join('') + '</div>';
     }
-    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + pills + center + '</svg></div>' + legend + '<div class="pf-pop" hidden></div>';
+    chartHtml = '<div class="pf-donut"><svg viewBox="0 0 200 200" role="img" aria-label="Portfolio allocation chart"><g transform="rotate(-90 100 100)">' + ring + circles + '</g>' + pills + center + '</svg>' + iconPills + '</div>' + legend + '<div class="pf-pop" hidden></div>';
   }
   var yld = (anyPx && totVal > 0) ? totInc / totVal * 100 : null;
   var totGain = totVal - totCost;
